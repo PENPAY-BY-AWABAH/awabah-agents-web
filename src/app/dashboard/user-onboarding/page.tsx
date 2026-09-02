@@ -70,7 +70,7 @@ const Page = () => {
     const [listOfLGA, setListOfLGA] = useState<string[]>([]);
     const [section, setSection] = useState<RegisterProps>("User Details")
     const navigate = useRouter();
-    const { handleRegisterUser, ShowMessage, getUserByEmail, loading, GetListOfPFA, RequestForRSAPIN, GetListOfSectors,GetListOfStates } = useHttpHook();
+    const { handleRegisterUser, ShowMessage, getUserById, loading, GetListOfPFA, RequestForRSAPIN, GetListOfSectors,GetListOfStates } = useHttpHook();
     const [formData, setFormData] = useState<SignUpProps>({
         email: "",
         firstName: "",
@@ -176,7 +176,7 @@ const Page = () => {
     }
     const [listOfStates, setListOfStates] = useState<StateLGAProp[]>([]);
     const searchParams = useSearchParams()
-    const email = searchParams.get('email');
+    const id = searchParams.get('id');
     const [referralCode,setReferralCode] = useState<string>("");
     const { userDetails } = useCommissionStore()
     useEffect(() => {
@@ -200,19 +200,20 @@ const Page = () => {
     }, [section])
 
     useEffect(() => {
-        if (email) {
-            getUserByEmail(email).then((res) => {
+        if (id) {
+            getUserById(id).then((res) => {
                 if (res.data?.nextOfKinRegisteredNotFound === true) {
                     setSection("Next Of Kin")
                 }
                 setFormData({
                     ...res.data,
                     phoneNumber: String(res.data?.phoneNumber).replace("+234", "0"),
-                    trackingId: res.data?.trackingId
+                    trackingId: res.data?.trackingId,
+                    nin:Base64Decode(res.data?.trackingId)
                 })
             })
         }
-    }, [email])
+    }, [id])
 
     useEffect(()=>{
         const referrer = localStorage.getItem(CONSTANT.LocalStore.referrer);

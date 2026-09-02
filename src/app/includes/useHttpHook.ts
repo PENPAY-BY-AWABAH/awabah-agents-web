@@ -842,12 +842,12 @@ const handleRSAPINRequest =(data:any)=>{
         })
     }
 
-    const getUserByEmail  =(email:string)=>{
+    const getUserById  =(id:string)=>{
         return new Promise<ApiResponse>((resolve) => {
          setLoading(true);
            call({
-                path:`agent-get-user-by-email`,
-                body:{email},
+                path:`agent-get-user-by-id`,
+                body:{id},
                 method:"POST",
                 requestType:"json"
             }).then((res) => {
@@ -1166,7 +1166,7 @@ const ConfirmRegistration = (nin:any)=>{
         handleUpdateWalletPIN,
         handleWithdrawalToAccount,
         getAllWithdrawals,
-        getUserByEmail,
+        getUserById,
         ShowMessage,
         ResetTestData,
         RequestForRSAPIN,

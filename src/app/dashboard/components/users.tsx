@@ -13,6 +13,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useCallback, useState } from "react"
 import { CheckRSAStatusComponent } from "./checkRSAStatusComponent";
+import { Base64Decode } from "@/app/includes/functions";
 export interface UserItemProp {
   id?: string;
   firstName?: string;
@@ -34,6 +35,7 @@ export interface UserItemProp {
   resend_rsa_request?:boolean;
   trackingId?:string;
   funded?:boolean;
+  spin?:string;
 }
 
 export const UsersSection = ({page}:{page?:boolean})=>{
@@ -182,14 +184,14 @@ export const UsersSection = ({page}:{page?:boolean})=>{
             <div className={`font-normal text-[12px] ${item.approved?"text-[#00A558]":"text-[#F4900C]"}`}>{item.approved?"Active":"Pending"}</div>
         </div>
         </div>
-        {inCompleteregistration &&<div className="my-3 text-[12px] bg-red-100 p-3 rounded-md font-light text-red-700 border-[0.5px] border-red-700">Earn a {NairaSymbol}300 commission by completing this user registration.</div>}
+        {!item?.funded &&<div className="my-3 text-[12px] bg-red-100 p-3 rounded-md font-light text-red-700 border-[0.5px] border-red-700">Earn a {NairaSymbol}810 commission by completing this user registration.</div>}
         <BaseButton 
-        text={!item.rsaNumber?!item?.funded?"Get RSA PIN":"Complete Registration":"Pay Now"}
+        text={!item.rsaNumber?item?.spin?"Get RSA PIN":"Complete Registration":"Pay Now"}
         onClick={()=>{
-        if(!item?.funded)
+        if(!item?.funded && item?.spin)
         {
                         localStorage.setItem(CONSTANT.LocalStore.remit, JSON.stringify({
-                            rsaPin: item.rsaNumber,
+                            rsaPin: Base64Decode(item?.spin),
                             pfaName: item?.pfaName,
                             providerId: item?.pfaCode,
                             phoneNumber: String(item?.phoneNumber).replace("undefined", "").replace("+234", "0"),
@@ -203,7 +205,7 @@ export const UsersSection = ({page}:{page?:boolean})=>{
         }
         if(!item.rsaNumber)
         {
-          navigate.push(`${ROUTES.userOnboarding}?email=${item.email}`) 
+          navigate.push(`${ROUTES.userOnboarding}?id=${item.id}`) 
         }else{
             localStorage.setItem(CONSTANT.LocalStore.remit,JSON.stringify({
             rsaPin: item.rsaNumber,
