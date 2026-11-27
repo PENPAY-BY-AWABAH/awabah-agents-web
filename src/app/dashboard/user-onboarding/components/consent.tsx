@@ -11,7 +11,6 @@ import { SignUpProps } from "../page";
 import moment from "moment";
 import html2canvas from "html2canvas";
 import { CONSTANT, ROUTES } from "@/app/includes/constants";
-import { toast } from "react-toastify";
 import { Base64Decode } from "@/app/includes/functions";
 import { InfoIcon } from "lucide-react";
 export interface BankProps {
@@ -147,7 +146,7 @@ export const ConsentPage = ({onClose,onSuccess,trackingId,email,userData}:{onClo
    <div className="m-auto items-center text-center ">
             <div 
             className="m-auto items-center text-center ">
-            <style>{`
+  <style>{`
     .page {
       margin: 0 auto;
       background: #ffffff;

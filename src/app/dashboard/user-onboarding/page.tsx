@@ -27,6 +27,8 @@ import { Base64Decode } from "@/app/includes/functions";
 import { toast } from "react-toastify";
 import AdultRegistration from "./components/adultRegistration";
 import MinoRegistration from "./components/minoRegistration";
+import { CheckSquare, ShieldCheck, Square, X } from "lucide-react";
+import ConsentForm from "./components/consentForm/form";
 type RegisterProps = "User Details" | "Verify Email" | "Next Of Kin" | "Success" | "Pay" | "Employment Details" | "Parent / Guardian Details" | "Bank Details" | "Consent Agreement";
 export interface SignUpProps {
     referralCode?: string;
@@ -95,6 +97,8 @@ export interface SignUpProps {
         });
     };
 const Page = () => {
+    const [isConsentModalOpen,setIsConsentModalOpen] = useState<boolean>(false);
+    const [accepted,setAccepted] = useState<boolean>(false);
     const fileUploadInputRef = useRef<HTMLInputElement>(null);
     const [listOfConsent, setListOfConsent] = useState<ItemProps[]>([]);
     const [index, setIndex] = useState<number>(0)
@@ -549,7 +553,13 @@ const Page = () => {
                                 }}
                                 className={`cursor-pointer text-[12px] ${userIsMinor ? "bg-green-700 text-white" : "text-green-700"} text-center px-5 py-2  flex-grow`}>Minor</button>
                         </div>
-                       {!userIsMinor?<AdultRegistration pfaList={pfaList} jobTypeList={listOfConsent} />:<MinoRegistration   pfaList={pfaList} jobTypeList={listOfConsent}/>}
+                       {!userIsMinor?<AdultRegistration
+                        pfaList={pfaList} jobTypeList={listOfConsent} 
+                        onShowConstenForm={(accepted)=>{
+                            setAccepted(accepted!)
+                            setIsConsentModalOpen(true)
+                        }}
+                        />:<MinoRegistration   pfaList={pfaList} jobTypeList={listOfConsent}/>}
                     </div>}
                 </div>}
                 {section === "Verify Email" && <div >
@@ -771,7 +781,14 @@ const Page = () => {
                 setShowOption(false);
             }}
         />}
-        
+        {isConsentModalOpen && <ConsentForm
+        onClose={()=>setIsConsentModalOpen(false)}
+        formData={formData}
+        onAccepted={(path)=>{
+            alert(path)
+            setIsConsentModalOpen(false)
+        }}
+        />} 
         {uploading && <BaseLoader text="Proccessing..." modal size={"lg"} color={"green"} />}
     </div>
 }

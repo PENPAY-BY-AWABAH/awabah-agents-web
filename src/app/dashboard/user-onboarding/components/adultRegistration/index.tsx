@@ -20,6 +20,7 @@ import { CameraView } from '../cameraView';
 import { reduceImageSize } from '../../page';
 import { CONSTANT } from '@/app/includes/constants';
 import { isValidNigerianMobile, ValidateEmail } from '@/app/includes/functions';
+import ConsentFormButton from '../consentForm';
 
 // ============================================================================
 // TYPES & INTERFACES
@@ -65,7 +66,7 @@ const JOB_TYPE_OPTIONS = [
   'Expatriate / Contract Staff',
 ];
 
-export default function AdultRegistration({pfaList,jobTypeList}:{pfaList:ItemProps[];jobTypeList:ItemProps[]}) {
+export default function AdultRegistration({pfaList,jobTypeList,accepted,onShowConstenForm}:{pfaList:ItemProps[];jobTypeList:ItemProps[],onShowConstenForm:(accepted?:boolean)=>void;accepted?:boolean}) {
   const { VerifyNIN ,ShowMessage} = useHttpHook();
   // Verification workflow states
   const [ninStatus, setNinStatus] = useState<'idle' | 'verifying' | 'verified' | 'error'>('idle');
@@ -122,17 +123,17 @@ export default function AdultRegistration({pfaList,jobTypeList}:{pfaList:ItemPro
     setNinStatus('verifying');
     setNinError(null);
     VerifyNIN(ninValue).then((res)=>{
-        if (res.status) {
+        if (!res.status) {
           setNinStatus('error');
           setNinError('NIN record not found in PENCOM database. Please check and retry.');
           return;
         }
-    //     setVerifiedData({
-    //       fullName: 'ADEBAYO CHUKWUEMEKA MUSA',
-    //       dateOfBirth: '14 May 1992',
-    //       gender: 'Male',
-    //       nin: ninValue,
-    //     });
+        setVerifiedData({
+          ...res.data,
+          dateOfBirth: '',
+          gender: '',
+          nin: ninValue,
+        });
     setNinStatus('verified');
     })
 
@@ -640,7 +641,12 @@ useEffect(()=>{
                     <p className="mt-1 text-xs text-red-600">{formErrors.signature}</p>
                   )}
                 </div>
-
+                <ConsentFormButton 
+                error={""}
+                formData={formData}
+                onOpenConsentForm={(accepted)=>onShowConstenForm(accepted)}
+                accepted={accepted}
+                />
                 {/* Primary Green "Next" Submit Button */}
                 <div className="pt-1">
                   <button

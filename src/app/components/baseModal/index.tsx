@@ -3,10 +3,11 @@ import { ReactNode } from "react";
 interface BaseModalProps {
     onClose?:()=>void;
     children:ReactNode;
-    title:string;
+    title:ReactNode | string;
     type?:"md"|"lg"|"sm"
     slideUp?:boolean;
     slideUpOnMobile?:boolean;
+    bodyClass?:string;
 }
 const BaseModal = (props:BaseModalProps)=>{
     const sizeClass = props.type === "lg"
@@ -35,7 +36,7 @@ const BaseModal = (props:BaseModalProps)=>{
             }
         }
     `}</style>
-    <div className={`bg-white p-4 mx-auto rounded-lg shadow-lg ${sizeClass} ${bottomSheetClass}`}>
+    <div className={`bg-white p-4 mx-auto rounded-lg shadow-lg ${sizeClass} ${bottomSheetClass} ${props.bodyClass} `}>
       <div className="flex justify-between items-center mb-4">
         <h5 className="text-xl font-semibold text-gray-800">{props.title}</h5>
         <button 
