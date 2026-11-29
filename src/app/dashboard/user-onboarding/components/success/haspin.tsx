@@ -2,7 +2,7 @@
 /* eslint-disable @typescript-eslint/no-unused-vars */
 import BaseButton from "@/app/components/baseButton";
 type ReviewStateProps = "request"|"done"| null
-export const SuccessComponent = ({onPay,trackingId,pfaName,rsaPin,userIsAgent}:{onPay:()=>void;trackingId:string;email:string;userIsAgent?:boolean;rsaPin?:string;pfaName?:string;firstCommissionAmount?:number})=>{
+const HasPINComponent = ({onPay,trackingId,pfaName,rsaPin,userIsAgent}:{onPay:()=>void;trackingId:string;email:string;userIsAgent?:boolean;rsaPin?:string;pfaName?:string;firstCommissionAmount?:number})=>{
     const reviewState:ReviewStateProps = "done";
     return <div className={`${reviewState === "done"?"fixed top-0 left-0 w-full z-10 bg-white top-[0px] lg:pt-[50px]":""} m-auto pt-20`}>
  <div className={`m-auto items-center text-center  rounded-[30px] lg:min-h-[400px] shadow lg:w-[500px] p-[16px] lg:p-[30px] pb-[60px] `} >
@@ -389,3 +389,4 @@ type="button"
 </div>
 </div>
 }
+export default HasPINComponent;

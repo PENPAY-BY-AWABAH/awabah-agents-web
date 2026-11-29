@@ -1,3 +1,5 @@
+'use client';
+
 import React, { useState, useRef, ChangeEvent, FormEvent, useEffect } from 'react';
 import {
   Camera,
@@ -5,8 +7,6 @@ import {
   Upload,
   CheckCircle2,
   Loader2,
-  ShieldCheck,
-  ChevronDown,
   X,
   FileSignature,
   AlertCircle,
@@ -15,105 +15,111 @@ import {
 } from 'lucide-react';
 import useHttpHook from '@/app/includes/useHttpHook';
 import BaseSelect from '@/app/components/baseSelect';
-import { ItemProps } from '@/app/includes/types';
+import { ItemProps, NextOfKinProps, SignUpProps } from '@/app/includes/types';
 import { CameraView } from '../cameraView';
-import { reduceImageSize } from '../../page';
 import { CONSTANT } from '@/app/includes/constants';
-import { isValidNigerianMobile, ValidateEmail } from '@/app/includes/functions';
+import { fileToBase64, isValidNigerianMobile } from '@/app/includes/functions';
+import { BaseLoader } from '@/app/components/baseLoader';
 import ConsentFormButton from '../consentForm';
-
-// ============================================================================
-// TYPES & INTERFACES
-// ============================================================================
-
+import NextOfKinButton from '../nextOfButtonKin';
+import NextOfKinForm from '../nextOfButtonKin/form';
+import ConsentFormModal from '../consentForm/form';
+import StateLGAButton from '../stateLga/button';
+import StateModal from '../stateLga';
+import { SuccessComponent } from '../success';
 interface VerifiedIdentity {
   fullName: string;
   dateOfBirth: string;
   gender: string;
-  nin: string;
+  nin?: string;
+  bvn?: string;
 }
 
-interface FormDataState {
-  nin: string;
-  phoneNumber: string;
-  avatarUrl: string | null;
-  signatureFile: File | null;
-  signaturePreviewUrl: string | null;
-  documentUploadId?:string;
-  pfaName?:string;
-  pfaCode?:string;
-  jobTypeCode?:string;
-  jobTypeName?:string;
+interface AdultRegistrationProps {
+  pfaList: ItemProps[];
+  jobTypeList: ItemProps[];
 }
 
-const PFA_OPTIONS = [
-  'Access Pensions Limited',
-  'Stanbic IBTC Pension Managers Limited',
-  'ARM Pension Managers (PFA) Limited',
-  'Leadway Pensure PFA Limited',
-  'Trustfund Pensions Limited',
-  'Premium Pension Limited',
-  'CrusaderSterling Pensions Limited',
-  'FCMB Pensions Limited',
-];
-
-const JOB_TYPE_OPTIONS = [
-  'Private Sector Employee',
-  'Federal Government / Civil Servant',
-  'State Government Employee',
-  'Self-Employed / Micro Pension',
-  'Military / Paramilitary Personnel',
-  'Expatriate / Contract Staff',
-];
-
-export default function AdultRegistration({pfaList,jobTypeList,accepted,onShowConstenForm}:{pfaList:ItemProps[];jobTypeList:ItemProps[],onShowConstenForm:(accepted?:boolean)=>void;accepted?:boolean}) {
-  const { VerifyNIN ,ShowMessage} = useHttpHook();
-  // Verification workflow states
+export default function AdultRegistration({
+  pfaList,
+  jobTypeList,
+}: AdultRegistrationProps) {
+  const { VerifyNIN, ShowMessage, UploadPenCASFiles, VerifyBVN,SubmitPENCASPPPForm } = useHttpHook();
+  const [showConsentModal, setConsentModal] = useState<boolean>(false);
   const [ninStatus, setNinStatus] = useState<'idle' | 'verifying' | 'verified' | 'error'>('idle');
+  const [bvnStatus, setBvnStatus] = useState<'idle' | 'verifying' | 'verified' | 'error'>('idle');
   const [ninError, setNinError] = useState<string | null>(null);
-  const [verifiedData, setVerifiedData] = useState<VerifiedIdentity | null>(null);
-
-  // Form states
-  const [formData, setFormData] = useState<FormDataState>({
+  const [bvnError, setBvnError] = useState<string | null>(null);
+  const [ninVerifiedData, setNINVerifiedData] = useState<VerifiedIdentity | null>(null);
+  const [bvnVerifiedData, setBVNVerifiedData] = useState<VerifiedIdentity | null>(null);
+  const [loading, setLoading] = useState<boolean>(false);
+  const [showNextOfKin, setShowNextOfKin] = useState<boolean>(false);
+  const [showState, setShowState] = useState<boolean>(false);
+  const [formData, setFormData] = useState<SignUpProps>({
     nin: '',
     pfaName: '',
+    bvn: '',
     pfaCode: '',
     phoneNumber: '',
     jobTypeCode: '',
     jobTypeName: '',
-    avatarUrl: null,
+    avatarBase64: '',
     signatureFile: null,
-    signaturePreviewUrl: null,
-    documentUploadId:""
+    documentUploadId: '',
+    trackingId: '',
+    nextOfKinGender: '',
+    nextOfKinEmail: '',
+    nextOfKinFirstName: '',
+    nextOfKinLastName: '',
+    nextOfKinRelationShip: '',
+    nextOfKinPhoneNumber: '',
+    nextOfKinStreetName: '',
+    consentFormBase64: '',
+    signatureUrl:''
   });
 
-  // UI helper states
   const [showAvatarTooltip, setShowAvatarTooltip] = useState<boolean>(false);
   const [showNinTooltip, setShowNinTooltip] = useState<boolean>(false);
+  const [showBvnTooltip, setShowBvnTooltip] = useState<boolean>(false);
   const [formErrors, setFormErrors] = useState<Record<string, string>>({});
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
-  const [submitSuccess, setSubmitSuccess] = useState<boolean>(false);
-  const [showCamera, setShowCamera] = useState<boolean>(false);
-  // Refs for hidden file inputs
+  const [showCamra, setShowCamera] = useState<boolean>(false);
+  const [showSuccess, setShowSuccess] = useState<boolean>(true);
   const signatureInputRef = useRef<HTMLInputElement>(null);
   const handleNinChange = (e: ChangeEvent<HTMLInputElement>) => {
     const rawValue = String(e.target.value);
-    setFormData((prev) => ({ ...prev, nin: rawValue }));
+    setFormData({
+      ...formData,
+      nin: rawValue,
+      trackingId: rawValue,
+    })
     if (ninStatus === 'error') {
       setNinStatus('idle');
       setNinError(null);
     }
 
-    // Automatically trigger verification once 11 digits are typed, or user can click Verify
-    if (rawValue.length === 10 && ninStatus === 'idle') {
+    if (rawValue.length === 11 && ninStatus === 'idle') {
       triggerNinVerification(rawValue);
     }
   };
 
-  /**
-   * Simulate NIN Verification API Call
-   */
-  const triggerNinVerification = (ninValue: string = formData.nin) => {
+  const handleBvnChange = (e: ChangeEvent<HTMLInputElement>) => {
+    const rawValue = e.target.value.replace(/\D/g, '').slice(0, 11);
+    setFormData({
+      ...formData,
+      bvn: rawValue,
+    })
+    if (bvnStatus === 'error') {
+      setBvnStatus('idle');
+      setBvnError(null);
+    }
+
+    if (rawValue.length === 11 && bvnStatus === 'idle') {
+      triggerBVNVerification(rawValue, formData.nin!);
+    }
+  };
+
+  const triggerNinVerification = (ninValue: string) => {
     if (ninValue.length !== 11) {
       setNinStatus('error');
       setNinError('Please enter a valid 11-digit National Identification Number.');
@@ -122,62 +128,178 @@ export default function AdultRegistration({pfaList,jobTypeList,accepted,onShowCo
 
     setNinStatus('verifying');
     setNinError(null);
-    VerifyNIN(ninValue).then((res)=>{
-        if (!res.status) {
-          setNinStatus('error');
-          setNinError('NIN record not found in PENCOM database. Please check and retry.');
+    VerifyNIN(ninValue).then((res) => {
+      if (!res?.status) {
+        setNinStatus('error');
+        setNinError('NIN record not found in PENCOM database. Please check and retry.');
+        ShowMessage({
+          position: "center",
+          ...res
+        })
+        return;
+      }
+      setNINVerifiedData({
+        ...res.data
+      });
+      setNinStatus('verified');
+    })
+      .catch(() => {
+        setNinStatus('error');
+        setNinError('Unable to verify NIN right now. Please try again.');
+      });
+  };
+
+  const triggerBVNVerification = (bvnValue: string, nin: string) => {
+    if (bvnValue.length !== 11) {
+      setBvnStatus('error');
+      setBvnError('Please enter a valid 11-digit Bank Verification Number.');
+      return;
+    }
+
+    setBvnStatus('verifying');
+    setBvnError(null);
+    VerifyBVN(bvnValue, nin).then((res) => {
+        if (!res?.status) {
+          setBvnStatus('error');
+          setBvnError('BVN record not found. Please check and retry.');
+          ShowMessage({
+            position: "center",
+            ...res
+          })
           return;
         }
-        setVerifiedData({
+        setBVNVerifiedData({
           ...res.data,
-          dateOfBirth: '',
-          gender: '',
-          nin: ninValue,
+          dateOfBirth: res.data?.dateOfBirth ?? '',
+          gender: res.data?.gender ?? '',
+          bvn: bvnValue,
         });
-    setNinStatus('verified');
-    })
-
+        setBvnStatus('verified');
+    }).catch(() => {
+        setBvnStatus('error');
+        setBvnError('Unable to verify BVN right now. Please try again.');
+      });
   };
 
   const handleResetNin = () => {
     setNinStatus('idle');
-    setVerifiedData(null);
+    setNINVerifiedData(null);
     setNinError(null);
-    setFormErrors({});
-    setSubmitSuccess(false);
-  };
-
-  const handleSignatureUpload = (e: ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-
-    const validTypes = ['image/png', 'image/jpeg', 'image/jpg', 'application/pdf'];
-    if (!validTypes.includes(file.type)) {
-      setFormErrors((prev) => ({
-        ...prev,
-        signature: 'Upload a PNG, JPG, or PDF signature file.',
-      }));
-      return;
-    }
-
-    const previewUrl = file.type.startsWith('image/') ? URL.createObjectURL(file) : null;
-    setFormData((prev) => ({
-      ...prev,
-      signatureFile: file,
-      signaturePreviewUrl: previewUrl,
-    }));
-
     setFormErrors((prev) => {
       const copy = { ...prev };
-      delete copy.signature;
+      delete copy.nin;
       return copy;
     });
+    setFormData((prev) => ({
+      ...prev,
+      nin: '',
+      trackingId: '',
+    }));
   };
 
-  /**
-   * Handle phone number change (digits and leading +)
-   */
-  const handlePhoneChange = (e: ChangeEvent<HTMLInputElement>) => {
+  const handleResetBvn = () => {
+    setBvnStatus('idle');
+    setBVNVerifiedData(null);
+    setBvnError(null);
+    setFormErrors((prev) => {
+      const copy = { ...prev };
+      delete copy.bvn;
+      return copy;
+    });
+
+    setFormData({
+      ...formData,
+      bvn: ''
+    })
+  };
+
+const MAX_FILE_SIZE = 5 * 1024 * 1024; // 5 MB
+
+const handleSignatureUpload = async (e: ChangeEvent<HTMLInputElement>) => {
+  const input = e.target;
+  const file = input.files?.[0];
+  if (!file) return;
+
+  const validTypes = ['image/png', 'image/jpeg', 'image/jpg', 'application/pdf'];
+  if (!validTypes.includes(file.type)) {
+    setFormErrors((prev) => ({
+      ...prev,
+      signature: 'Upload a PNG, JPG, or PDF signature file.',
+    }));
+    input.value = '';
+    return;
+  }
+
+  if (file.size > MAX_FILE_SIZE) {
+    setFormErrors((prev) => ({
+      ...prev,
+      signature: 'Signature file must be 5 MB or smaller.',
+    }));
+    input.value = '';
+    return;
+  }
+
+  setLoading(true);
+  let nextPreviewUrl: string | null = null;
+
+  try {
+    const base64String = await fileToBase64(file);
+    const base64Data = base64String.includes(',')
+      ? base64String.split(',')[1]
+      : base64String;
+
+    const trackingId = `signature-${formData.nin?.trim() || 'temp'}`;
+    const body = new FormData();
+    body.append('trackingId', trackingId);
+    body.append('base64', base64Data);
+
+    const uploadRes = await fetch('/api/upload-consent', {
+      method: 'POST',
+      body,
+    });
+
+    if (!uploadRes.ok) {
+      throw new Error(`Upload request failed with status ${uploadRes.status}`);
+    }
+
+    const upload = await uploadRes.json();
+    if (!upload?.status || !upload?.data?.key) {
+      throw new Error('Invalid upload response');
+    }
+
+    if (file.type.startsWith('image/')) {
+      nextPreviewUrl = URL.createObjectURL(file);
+    }
+if (formData.signatureUrl?.startsWith('blob:')) {
+        URL.revokeObjectURL(formData.signatureUrl);
+      }
+    setFormData({
+        ...formData,
+        signatureFile: file,
+        signatureUrl: nextPreviewUrl!,
+        cloudFlareSignaturePath: upload.data.key,
+    });
+
+    setFormErrors((prev) => {
+      const { signature: _, ...rest } = prev;
+      return rest;
+    });
+  } catch (error) {
+    if (nextPreviewUrl) {
+      URL.revokeObjectURL(nextPreviewUrl);
+    }
+    console.error('Signature upload error:', error);
+    setFormErrors((prev) => ({
+      ...prev,
+      signature: 'Failed to upload signature. Please try again.',
+    }));
+  } finally {
+    input.value = '';
+    setLoading(false);
+  }
+};
+
+const handlePhoneChange = (e: ChangeEvent<HTMLInputElement>) => {
     const cleaned = e.target.value.replace(/[^\d+]/g, '').slice(0, 11);
     setFormData((prev) => ({ ...prev, phoneNumber: cleaned }));
     if (formErrors.phoneNumber) {
@@ -189,14 +311,29 @@ export default function AdultRegistration({pfaList,jobTypeList,accepted,onShowCo
     }
   };
 
-  /**
-   * Validate all fields before proceeding
-   */
+const handleAddressChange = (e: ChangeEvent<HTMLTextAreaElement>) => {
+    const cleaned = e.target.value
+    setFormData((prev) => ({ ...prev, address: cleaned }));
+    if (formErrors.address) {
+      setFormErrors((prev) => {
+        const copy = { ...prev };
+        delete copy.address;
+        return copy;
+      });
+    }
+  };
+
   const validateForm = (): boolean => {
     const errors: Record<string, string> = {};
 
+    if (!formData.avatarBase64) {
+      errors.avatar = 'Please capture or upload your portrait photo.';
+    }
     if (ninStatus !== 'verified') {
       errors.nin = 'Please verify your NIN before proceeding.';
+    }
+    if (bvnStatus !== 'verified') {
+      errors.bvn = 'Please verify your BVN before proceeding.';
     }
     if (!formData.pfaCode) {
       errors.pfa = 'Please select your Pension Fund Administrator.';
@@ -204,11 +341,23 @@ export default function AdultRegistration({pfaList,jobTypeList,accepted,onShowCo
     if (!formData.phoneNumber || formData.phoneNumber.length < 10) {
       errors.phoneNumber = 'Please enter a valid phone number (at least 10 digits).';
     }
-    if (!formData.jobTypeCode) {
+    if (!formData.jobTypeName) {
       errors.jobType = 'Please select your job type.';
     }
-    if (!formData.signatureFile) {
+    if (!formData.signatureFile && !formData.cloudFlareSignaturePath) {
       errors.signature = 'Please upload your signature.';
+    }
+    if (!formData.nextOfKinFirstName) {
+      errors.nextOfkin = 'Please complete the next of kin form.';
+    }
+    if (!formData.consentFormBase64) {
+      errors.consentForm = 'Please read and accept the consent form.';
+    }
+    if (!formData.stateCode) {
+      errors.stateCode = 'Please select your state and lga.';
+    }
+    if (!formData.address) {
+      errors.address = 'Please enter your address.';
     }
 
     setFormErrors(errors);
@@ -218,53 +367,77 @@ export default function AdultRegistration({pfaList,jobTypeList,accepted,onShowCo
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault();
     if (!validateForm()) return;
-
     setIsSubmitting(true);
-    setTimeout(() => {
-      setIsSubmitting(false);
-      setSubmitSuccess(true);
-    }, 900);
+    setLoading(true);
+    UploadPenCASFiles({
+     consentForm: formData.consentFormFile!,
+     portrait: formData.photoFile!,
+     signature: formData.signatureFile!,
+     nin: formData.nin!,
+    }).then((res)=>{
+      if(res.status)
+      {
+      SubmitPENCASPPPForm({
+        nin: formData.nin,
+        phoneNumber: formData.phoneNumber,
+        emailAddress: formData.email,
+        stateCode:formData.stateCode,
+        lgaCode:formData.lgaCode,
+        address:formData.address,
+        pfaCode:formData.pfaCode,
+        pfaName:formData.pfaName,
+        employerCode:formData.jobTypeCode,
+        documentUploadId:formData.documentUploadId
+    }).then((res)=>{
+  setLoading(false);
+  setIsSubmitting(false)
+  if(res.status)
+  {
+
+  }
+    })
+      }else{
+        setLoading(false);
+        setIsSubmitting(false)
+      }
+    })
   };
 
-useEffect(()=>{
-    if(formData.avatarUrl !== null)
-    {
-      localStorage.setItem(CONSTANT.LocalStore.formDraft,JSON.stringify(formData)) 
-    }
-},[formData])
-useEffect(()=>{
-    const data = localStorage.getItem(CONSTANT.LocalStore.formDraft) 
-    if(data !== null)
-    {
-     setFormData(JSON.parse(data))
-    }
-},[])
+  // useEffect(() => {
+  //     localStorage.setItem("formDraft", JSON.stringify(formData));
+  // }, [formData]);
+
+  // useEffect(() => {
+  //   const data = localStorage.getItem("formDraft");
+  //   if(data !== null)
+  //   {
+  //     const parsed = JSON.parse(data);
+  //     setFormData(parsed);
+  //   }
+  // }, []);
+
   return (
-    <div className="py-5">
-      {/* Main Form Card */}
-      <div className="w-full max-w-md bg-white py-3 transition-all duration-300">
+    <div className="py-5 pb-[150px]">
+      {loading && <BaseLoader modal size={'sm'} color={'green'} />}
+      <div className="w-full max-w-md bg-white m-auto py-3 transition-all duration-300">
         <form onSubmit={handleSubmit} noValidate>
-          <div className="flex flex-col items-center mb-7">
+          <div className="flex flex-col items-center mb-7 m-auto">
             <div className="relative">
-              {/* Outer Green Ring & Avatar Circle */}
               <div
-                onClick={() =>{
-                   setShowCamera(true)
-                }}
+                onClick={() => setShowCamera(true)}
                 role="button"
                 tabIndex={0}
                 onKeyDown={(e) => e.key === 'Enter' && setShowCamera(true)}
                 aria-label="Upload profile photo"
                 className="w-32 h-32 rounded-full border-[3px] border-[#00A859] bg-[#DCE4E8] overflow-hidden flex items-end justify-center cursor-pointer group relative shadow-xs transition-transform duration-200 hover:scale-[1.02]"
               >
-                {formData.avatarUrl ? (
+                {formData.avatarBase64 ? (
                   <img
-                    src={formData.avatarUrl}
+                    src={formData.avatarBase64}
                     alt="Applicant portrait"
                     className="w-full h-full object-cover"
                   />
                 ) : (
-                  /* Crisp Silhouette Placeholder matching screenshot */
                   <svg
                     viewBox="0 0 128 128"
                     className="w-full h-full text-[#8B9AA4]"
@@ -275,7 +448,6 @@ useEffect(()=>{
                   </svg>
                 )}
 
-                {/* Hover overlay */}
                 <div className="absolute inset-0 bg-black/25 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
                   <span className="text-white text-xs font-medium bg-black/60 px-2.5 py-1 rounded-full">
                     Change Photo
@@ -283,7 +455,6 @@ useEffect(()=>{
                 </div>
               </div>
 
-              {/* Bottom-Left Info Icon Button */}
               <button
                 type="button"
                 onClick={() => setShowAvatarTooltip((prev) => !prev)}
@@ -295,19 +466,15 @@ useEffect(()=>{
                 <Info className="w-5 h-5 stroke-[1.8]" />
               </button>
 
-              {/* Bottom-Right Camera Icon Button */}
               <button
                 type="button"
-                onClick={() => {
-                    setShowCamera(true)
-                    // avatarInputRef.current?.click()
-                }}
+                onClick={() => setShowCamera(true)}
                 aria-label="Take or upload passport photo"
                 className="absolute -bottom-1 -right-2 w-8 h-8 rounded-full bg-white text-slate-900 hover:text-[#00965E] flex items-center justify-center shadow-xs border border-slate-200 transition-colors cursor-pointer"
               >
                 <Camera className="w-5 h-5 stroke-[2]" />
               </button>
-              {/* Avatar Info Popover */}
+
               {showAvatarTooltip && (
                 <div className="absolute left-1/2 -translate-x-1/2 top-full mt-3 w-64 bg-slate-900 text-white text-xs rounded-lg p-3 shadow-lg z-20 leading-relaxed">
                   Upload a clear, recent passport photograph on a plain background. Face must be
@@ -323,434 +490,584 @@ useEffect(()=>{
               </p>
             )}
           </div>
-          {formData.avatarUrl?<div className="space-y-5">
-            <div>
-              <div className="flex items-center justify-between mb-2">
-                <label
-                  htmlFor="nin-input"
-                  className="flex items-center gap-1.5 text-[14px] font-semibold text-[#2D3748]"
-                >
-                  <button
-                    type="button"
-                    onClick={() => setShowNinTooltip((prev) => !prev)}
-                    aria-label="NIN information"
-                    className="text-slate-500 hover:text-slate-700 cursor-pointer"
-                  >
-                    <Info className="w-4 h-4 stroke-[1.8]" />
-                  </button>
-                  <span>
-                    NIN (National Identification Number){' '}
-                    <span className="text-red-500 font-bold">*</span>
-                  </span>
-                </label>
 
-                {ninStatus === 'verified' && (
-                  <button
-                    type="button"
-                    onClick={handleResetNin}
-                    className="text-xs font-medium text-[#00965E] hover:underline flex items-center gap-1 cursor-pointer"
+          {formData.avatarBase64 && (
+            <div className="space-y-5 m-auto">
+              {/* NIN Input */}
+              <div>
+                <div className="flex items-center justify-between mb-2">
+                  <label
+                    htmlFor="nin-input"
+                    className="flex items-center gap-1.5 text-[14px] font-semibold text-[#2D3748]"
                   >
-                    <RefreshCw className="w-3 h-3" />
-                    Change NIN
-                  </button>
+                    <button
+                      type="button"
+                      onClick={() => setShowNinTooltip((prev) => !prev)}
+                      aria-label="NIN information"
+                      className="text-slate-500 hover:text-slate-700 cursor-pointer"
+                    >
+                      <Info className="w-4 h-4 stroke-[1.8]" />
+                    </button>
+                    <span>
+                      NIN (National Identification Number){' '}
+                      <span className="text-red-500 font-bold">*</span>
+                    </span>
+                  </label>
+
+                  {ninStatus === 'verified' && (
+                    <button
+                      type="button"
+                      onClick={handleResetNin}
+                      className="text-xs font-medium text-[#00965E] hover:underline flex items-center gap-1 cursor-pointer"
+                    >
+                      <RefreshCw className="w-3 h-3" />
+                      Change NIN
+                    </button>
+                  )}
+                </div>
+
+                {showNinTooltip && (
+                  <div className="mb-2.5 p-2.5 bg-slate-100 border border-slate-200 rounded-lg text-xs text-slate-600 flex items-start justify-between gap-2">
+                    <span>
+                      Dial <strong>*346#</strong> on your registered phone number to retrieve your
+                      11-digit NIMC NIN.
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setShowNinTooltip(false)}
+                      className="text-slate-400 hover:text-slate-600"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                )}
+
+                <div className="relative flex items-center">
+                  <input
+                    id="nin-input"
+                    type="text"
+                    inputMode="numeric"
+                    maxLength={11}
+                    disabled={ninStatus === 'verified' || ninStatus === 'verifying'}
+                    value={formData.nin}
+                    onChange={handleNinChange}
+                    placeholder="Enter NIN."
+                    className={`w-full h-12 px-4 pr-28 rounded-lg border text-[15px] transition-all outline-none ${ninStatus === 'verified'
+                        ? 'bg-emerald-50/60 border-emerald-500 text-slate-800 font-medium'
+                        : ninStatus === 'error'
+                          ? 'border-red-400 bg-red-50/30 focus:ring-2 focus:ring-red-200'
+                          : 'border-slate-300 bg-white placeholder:text-slate-400 focus:border-[#00965E] focus:ring-2 focus:ring-[#00965E]/15'
+                      }`}
+                  />
+
+                  <div className="absolute right-2 flex items-center">
+                    {ninStatus === 'idle' && (
+                      <button
+                        type="button"
+                        onClick={() => triggerNinVerification(formData.nin!)}
+                        disabled={(formData.nin || "").length < 11}
+                        className={`px-3 py-1.5 rounded-md text-xs font-semibold transition-all ${(formData.nin || "").length === 11
+                            ? 'bg-[#00965E] text-white hover:bg-[#007F4F] cursor-pointer shadow-xs'
+                            : 'bg-slate-100 text-slate-400 cursor-not-allowed'
+                          }`}
+                      >
+                        Verify
+                      </button>
+                    )}
+
+                    {ninStatus === 'verifying' && (
+                      <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-amber-50 text-amber-700 text-xs font-medium">
+                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                        Verifying
+                      </span>
+                    )}
+
+                    {ninStatus === 'verified' && (
+                      <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-emerald-100 text-emerald-800 text-xs font-semibold">
+                        <CheckCircle2 className="w-3.5 h-3.5 text-[#00965E]" />
+                        Verified
+                      </span>
+                    )}
+
+                    {ninStatus === 'error' && (
+                      <button
+                        type="button"
+                        onClick={() => triggerNinVerification(formData.nin!)}
+                        className="px-2.5 py-1 rounded-md bg-red-100 text-red-700 hover:bg-red-200 text-xs font-semibold cursor-pointer"
+                      >
+                        Retry
+                      </button>
+                    )}
+                  </div>
+                </div>
+
+                {ninStatus === 'error' && ninError ? (
+                  <p className="mt-1.5 text-xs text-red-600 flex items-center gap-1">
+                    <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                    {ninError}
+                  </p>
+                ) : (
+                  ninStatus !== 'verified' && (
+                    <div className="mt-1.5 flex items-center justify-between text-xs text-slate-400">
+                      <span>Enter 11-digit NIN to unlock remaining fields</span>
+                      <span className="font-mono">{(formData.nin || "").length}/11</span>
+                    </div>
+                  )
+                )}
+                {formErrors.nin && ninStatus !== 'verified' && (
+                  <p className="mt-1 text-xs text-red-600">{formErrors.nin}</p>
                 )}
               </div>
 
-              {showNinTooltip && (
-                <div className="mb-2.5 p-2.5 bg-slate-100 border border-slate-200 rounded-lg text-xs text-slate-600 flex items-start justify-between gap-2">
-                  <span>
-                    Dial <strong>*346#</strong> on your registered phone number to retrieve your
-                    11-digit NIMC NIN.
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => setShowNinTooltip(false)}
-                    className="text-slate-400 hover:text-slate-600"
-                  >
-                    <X className="w-3.5 h-3.5" />
-                  </button>
+              {ninStatus === 'verified' && ninVerifiedData && (
+                <div className="p-3.5 rounded-xl bg-emerald-50/90 border border-emerald-200 flex items-center gap-3">
+                  <div className="w-8 h-8 rounded-full bg-emerald-100 text-[#00965E] flex items-center justify-center shrink-0">
+                    <UserCheck className="w-4 h-4" />
+                  </div>
+                  <div className="text-xs space-y-0.5 flex-1">
+                    <div className="flex items-center justify-between">
+                      <span className="font-bold text-emerald-950 uppercase tracking-wide">
+                        {ninVerifiedData.fullName}
+                      </span>
+                      <span className="text-[11px] font-medium text-emerald-700 bg-emerald-100/80 px-2 py-0.5 rounded-full">
+                        NIMC Match
+                      </span>
+                    </div>
+                  </div>
                 </div>
               )}
 
-              <div className="relative flex items-center">
-                <input
-                  id="nin-input"
-                  type="text"
-                  inputMode="numeric"
-                  maxLength={11}
-                  disabled={ninStatus === 'verified' || ninStatus === 'verifying'}
-                  value={formData.nin}
-                  onChange={handleNinChange}
-                  placeholder="Enter NIN."
-                  className={`w-full h-12 px-4 pr-28 rounded-lg border text-[15px] transition-all outline-none ${
-                    ninStatus === 'verified'
-                      ? 'bg-emerald-50/60 border-emerald-500 text-slate-800 font-medium'
-                      : ninStatus === 'error'
-                      ? 'border-red-400 bg-red-50/30 focus:ring-2 focus:ring-red-200'
-                      : 'border-slate-300 bg-white placeholder:text-slate-400 focus:border-[#00965E] focus:ring-2 focus:ring-[#00965E]/15'
-                  }`}
-                />
-
-                {/* Inline Action / Status Badge inside NIN field */}
-                <div className="absolute right-2 flex items-center">
-                  {ninStatus === 'idle' && (
-                    <button
-                      type="button"
-                      onClick={() => triggerNinVerification()}
-                      disabled={formData.nin.length < 11}
-                      className={`px-3 py-1.5 rounded-md text-xs font-semibold transition-all ${
-                        formData.nin.length === 11
-                          ? 'bg-[#00965E] text-white hover:bg-[#007F4F] cursor-pointer shadow-xs'
-                          : 'bg-slate-100 text-slate-400 cursor-not-allowed'
-                      }`}
+              {/* BVN Input */}
+              {ninStatus === 'verified' && (
+                <div>
+                  <div className="flex items-center justify-between mb-2">
+                    <label
+                      htmlFor="bvn-input"
+                      className="flex items-center gap-1.5 text-[14px] font-semibold text-[#2D3748]"
                     >
-                      Verify
-                    </button>
-                  )}
-
-                  {ninStatus === 'verifying' && (
-                    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-amber-50 text-amber-700 text-xs font-medium">
-                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                      Verifying
-                    </span>
-                  )}
-
-                  {ninStatus === 'verified' && (
-                    <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-emerald-100 text-emerald-800 text-xs font-semibold">
-                      <CheckCircle2 className="w-3.5 h-3.5 text-[#00965E]" />
-                      Not registered
-                    </span>
-                  )}
-
-                  {ninStatus === 'error' && (
-                    <button
-                      type="button"
-                      onClick={() => triggerNinVerification()}
-                      className="px-2.5 py-1 rounded-md bg-red-100 text-red-700 hover:bg-red-200 text-xs font-semibold cursor-pointer"
-                    >
-                      Retry
-                    </button>
-                  )}
-                </div>
-              </div>
-
-              {/* Helper counter / Error message */}
-              {ninStatus === 'error' && ninError ? (
-                <p className="mt-1.5 text-xs text-red-600 flex items-center gap-1">
-                  <AlertCircle className="w-3.5 h-3.5 shrink-0" />
-                  {ninError}
-                </p>
-              ) : (
-                ninStatus !== 'verified' && (
-                  <div className="mt-1.5 flex items-center justify-between text-xs text-slate-400">
-                    <span>Enter 11-digit NIN to unlock remaining fields</span>
-                    <span className="font-mono">{formData.nin.length}/11</span>
-                  </div>
-                )
-              )}
-            </div>
-
-            {/* ==============================================================
-                3. VERIFIED IDENTITY SUMMARY BANNER (Shown once verified)
-               ============================================================== */}
-            {ninStatus === 'verified' && verifiedData && (
-              <div className="p-3.5 rounded-xl bg-emerald-50/90 border border-emerald-200 flex items-center gap-3 animate-fadeIn">
-                <div className="w-8 h-8 rounded-full bg-emerald-100 text-[#00965E] flex items-center justify-center shrink-0 mt-0.5">
-                  <UserCheck className="w-4 h-4" />
-                </div>
-                <div className="text-xs space-y-0.5 flex-1">
-                  <div className="flex items-center justify-between">
-                    <span className="font-bold text-emerald-950 uppercase tracking-wide">
-                      {verifiedData.fullName}
-                    </span>
-                    <span className="text-[11px] font-medium text-emerald-700 bg-emerald-100/80 px-2 py-0.5 rounded-full">
-                      NIMC Match
-                    </span>
-                  </div>
-                </div>
-              </div>
-            )}
-
-            {/* ==============================================================
-                4. PROGRESSIVELY DISCLOSED INPUTS (Only shown AFTER NIN verified)
-               ============================================================== */}
-            {ninStatus === 'verified' && (
-              <div className="space-y-5 pt-1 animate-fadeIn">
-                {/* Pension Fund Administrator (PFA) */}
-                <div>
-                  <label
-                    htmlFor="pfa-select"
-                    className="block text-start text-[14px] font-semibold text-[#2D3748] mb-2"
-                  >
-                    Pension Fund Administrator (PFA){' '}
-                    <span className="text-red-500 font-bold">*</span>
-                  </label>
-                  <div className="relative text-start">
-                    <BaseSelect
-                    list={pfaList}
-                    custom
-                    value={formData.pfaName!}
-                    onValueChange={({ name, value,code }) => {
-                     setFormData({
-                        ...formData,
-                        pfaCode:code,
-                        pfaName:name
-                     })           
-                    } } 
-                    left
-                    name={'pfaList'}                    
-                    />
-                  </div>
-                  {formErrors.pfa && (
-                    <p className="mt-1 text-xs text-red-600">{formErrors.pfa}</p>
-                  )}
-                </div>
-
-                {/* Phone Number */}
-                <div>
-                  <label
-                    htmlFor="phone-input"
-                    className="block text-start text-[14px] font-semibold text-[#2D3748] mb-2"
-                  >
-                    Phone Number <span className="text-red-500 font-bold">*</span>
-                  </label>
-                  <input
-                    id="phone-input"
-                    type="tel"
-                    value={formData.phoneNumber}
-                    onChange={handlePhoneChange}
-                    maxLength={11}
-                    placeholder="Enter phone number."
-                    className={`w-full h-12 px-4 rounded-lg border text-[15px] outline-none transition-all ${
-                      formErrors.phoneNumber
-                        ? 'border-red-400 focus:ring-2 focus:ring-red-200'
-                        : 'border-slate-300 bg-white placeholder:text-slate-400 focus:border-[#00965E] focus:ring-2 focus:ring-[#00965E]/15'
-                    }`}
-                    onBlur={()=>{
-                        if(!isValidNigerianMobile(formData.phoneNumber))
-                        {
-                          setFormData({
-                            ...formData,
-                            phoneNumber:""
-                        })  
-                        ShowMessage({
-                            position:"center",
-                            status:false,
-                            message:"Invalid Phone number!",
-                            data:null
-                        })
-                        }
-                    }}
-                  />
-                  {formErrors.phoneNumber && (
-                    <p className="mt-1 text-xs text-red-600">{formErrors.phoneNumber}</p>
-                  )}
-                </div>
-
-                {/* Select your Job type */}
-                <div>
-                  <label
-                    htmlFor="job-type-select"
-                    className="block text-[14px]  text-start font-semibold text-[#2D3748] mb-2"
-                  >
-                    Select your Job type <span className="text-red-500 font-bold">*</span>
-                  </label>
-                  <div className="relative text-start">
-                    <BaseSelect
-                    list={jobTypeList}
-                    placeholder='Select Your job type'
-                    custom
-                    value={formData.jobTypeName!}
-                    onValueChange={({ name, value,code }) => {
-                     setFormData({
-                        ...formData,
-                        jobTypeCode:code,
-                        jobTypeName:name
-                     })           
-                    } } 
-                    left
-                    name={'jobTypeList'}                    
-                    />
-                  </div>
-                  {formErrors.jobType && (
-                    <p className="mt-1 text-xs text-red-600">{formErrors.jobType}</p>
-                  )}
-                </div>
-
-                {/* Upload Signature Button / Preview */}
-                <div>
-                  <input
-                    ref={signatureInputRef}
-                    type="file"
-                    accept="image/png,image/jpeg,application/pdf"
-                    onChange={handleSignatureUpload}
-                    className="hidden"
-                  />
-
-                  {!formData.signatureFile ? (
-                    <button
-                      type="button"
-                      onClick={() => signatureInputRef.current?.click()}
-                      className={`w-full h-12 px-4 rounded-lg border bg-white hover:bg-slate-50 active:bg-slate-100 flex items-center justify-center gap-2.5 text-[15px] font-medium text-slate-900 transition-colors cursor-pointer ${
-                        formErrors.signature ? 'border-red-400' : 'border-slate-300'
-                      }`}
-                    >
-                      <Upload className="w-5 h-5 stroke-[2]" />
-                      <span>Upload Signature</span>
-                    </button>
-                  ) : (
-                    <div className="w-full p-3 rounded-lg border border-emerald-300 bg-emerald-50/40 flex items-center justify-between gap-3">
-                      <div className="flex items-center gap-3 min-w-0">
-                        {formData.signaturePreviewUrl ? (
-                          <img
-                            src={formData.signaturePreviewUrl}
-                            alt="Signature preview"
-                            className="h-9 object-cover w-16 object-contain bg-white rounded border border-slate-200 "
-                          />
-                        ) : (
-                          <div className="w-9 h-9 rounded bg-emerald-100 text-[#00965E] flex items-center justify-center shrink-0">
-                            <FileSignature className="w-5 h-5" />
-                          </div>
-                        )}
-                        <div className="min-w-0">
-                          <p className="text-xs font-semibold text-slate-800 truncate">
-                            {formData.signatureFile.name}
-                          </p>
-                          <p className="text-[11px] text-emerald-700">Signature attached</p>
-                        </div>
-                      </div>
-
                       <button
                         type="button"
-                        onClick={() =>
-                          setFormData((prev) => ({
-                            ...prev,
-                            signatureFile: null,
-                            signaturePreviewUrl: null,
-                          }))
-                        }
-                        aria-label="Remove signature"
-                        className="p-1.5 text-slate-400 hover:text-red-600 rounded-md transition-colors cursor-pointer"
+                        onClick={() => setShowBvnTooltip((prev) => !prev)}
+                        aria-label="BVN information"
+                        className="text-slate-500 hover:text-slate-700 cursor-pointer"
                       >
-                        <X className="w-4 h-4" />
+                        <Info className="w-4 h-4 stroke-[1.8]" />
+                      </button>
+                      <span>
+                        BVN (Bank Verification Number){' '}
+                        <span className="text-red-500 font-bold">*</span>
+                      </span>
+                    </label>
+
+                    {bvnStatus === 'verified' && (
+                      <button
+                        type="button"
+                        onClick={handleResetBvn}
+                        className="text-xs font-medium text-[#00965E] hover:underline flex items-center gap-1 cursor-pointer"
+                      >
+                        <RefreshCw className="w-3 h-3" />
+                        Change BVN
+                      </button>
+                    )}
+                  </div>
+
+                  {showBvnTooltip && (
+                    <div className="mb-2.5 p-2.5 bg-slate-100 border border-slate-200 rounded-lg text-xs text-slate-600 flex items-start justify-between gap-2">
+                      <span>
+                        Dial <strong>*565*0#</strong> on your bank-registered phone number to
+                        retrieve your 11-digit BVN.
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setShowBvnTooltip(false)}
+                        className="text-slate-400 hover:text-slate-600"
+                      >
+                        <X className="w-3.5 h-3.5" />
                       </button>
                     </div>
                   )}
 
-                  {formErrors.signature && (
-                    <p className="mt-1 text-xs text-red-600">{formErrors.signature}</p>
+                  <div className="relative flex items-center">
+                    <input
+                      id="bvn-input"
+                      type="text"
+                      inputMode="numeric"
+                      maxLength={11}
+                      disabled={bvnStatus === 'verified' || bvnStatus === 'verifying'}
+                      value={formData.bvn}
+                      onChange={handleBvnChange}
+                      placeholder="Enter BVN."
+                      className={`w-full h-12 px-4 pr-28 rounded-lg border text-[15px] transition-all outline-none ${bvnStatus === 'verified'
+                          ? 'bg-emerald-50/60 border-emerald-500 text-slate-800 font-medium'
+                          : bvnStatus === 'error'
+                            ? 'border-red-400 bg-red-50/30 focus:ring-2 focus:ring-red-200'
+                            : 'border-slate-300 bg-white placeholder:text-slate-400 focus:border-[#00965E] focus:ring-2 focus:ring-[#00965E]/15'
+                        }`}
+                    />
+
+                    <div className="absolute right-2 flex items-center">
+                      {bvnStatus === 'idle' && (
+                        <button
+                          type="button"
+                          onClick={() => triggerBVNVerification(formData.bvn!, formData.nin!)}
+                          disabled={(formData.nin || "").length < 11}
+                          className={`px-3 py-1.5 rounded-md text-xs font-semibold transition-all ${(formData.nin || "").length === 11
+                              ? 'bg-[#00965E] text-white hover:bg-[#007F4F] cursor-pointer shadow-xs'
+                              : 'bg-slate-100 text-slate-400 cursor-not-allowed'
+                            }`}
+                        >
+                          Verify
+                        </button>
+                      )}
+
+                      {bvnStatus === 'verifying' && (
+                        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-amber-50 text-amber-700 text-xs font-medium">
+                          <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                          Verifying
+                        </span>
+                      )}
+
+                      {bvnStatus === 'verified' && (
+                        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-emerald-100 text-emerald-800 text-xs font-semibold">
+                          <CheckCircle2 className="w-3.5 h-3.5 text-[#00965E]" />
+                          Verified
+                        </span>
+                      )}
+
+                      {bvnStatus === 'error' && (
+                        <button
+                          type="button"
+                          onClick={() => triggerBVNVerification(formData.bvn!, formData.nin!)}
+                          className="px-2.5 py-1 rounded-md bg-red-100 text-red-700 hover:bg-red-200 text-xs font-semibold cursor-pointer"
+                        >
+                          Retry
+                        </button>
+                      )}
+                    </div>
+                  </div>
+
+                  {bvnStatus === 'error' && bvnError ? (
+                    <p className="mt-1.5 text-xs text-red-600 flex items-center gap-1">
+                      <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                      {bvnError}
+                    </p>
+                  ) : (
+                    bvnStatus !== 'verified' && (
+                      <div className="mt-1.5 flex items-center justify-between text-xs text-slate-400">
+                        <span>Enter 11-digit BVN to unlock remaining fields</span>
+                        <span className="font-mono">{(formData.nin || "").length}/11</span>
+                      </div>
+                    )
+                  )}
+                  {formErrors.bvn && bvnStatus !== 'verified' && (
+                    <p className="mt-1 text-xs text-red-600">{formErrors.bvn}</p>
                   )}
                 </div>
-                <ConsentFormButton 
-                error={""}
+              )}
+
+              {bvnStatus === 'verified' && bvnVerifiedData && (
+                <div className="p-3.5 rounded-xl bg-emerald-50/90 border border-emerald-200 flex items-center gap-3">
+                  <div className="w-8 h-8 rounded-full bg-emerald-100 text-[#00965E] flex items-center justify-center shrink-0">
+                    <UserCheck className="w-4 h-4" />
+                  </div>
+                  <div className="text-xs space-y-0.5 flex-1">
+                    <div className="flex items-center justify-between">
+                      <span className="font-bold text-emerald-950 uppercase tracking-wide">
+                        {bvnVerifiedData.fullName}
+                      </span>
+                      <span className="text-[11px] font-medium text-emerald-700 bg-emerald-100/80 px-2 py-0.5 rounded-full">
+                        BVN Match
+                      </span>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {/* Progressively Disclosed Fields */}
+              {ninStatus === 'verified' && bvnStatus === 'verified' && (
+                <div className="space-y-5 pt-1">
+                  {/* PFA */}
+                  <div>
+                    <label
+                      htmlFor="pfa-select"
+                      className="block text-start text-[14px] font-semibold text-[#2D3748] mb-2"
+                    >
+                      Pension Fund Administrator (PFA){' '}
+                      <span className="text-red-500 font-bold">*</span>
+                    </label>
+                    <div className="relative text-start">
+                      <BaseSelect
+                        list={pfaList}
+                        custom
+                        value={formData.pfaName || ''}
+                        onValueChange={({ name, code }) => {
+                          setFormData((prev) => ({
+                            ...prev,
+                            pfaCode: code,
+                            pfaName: name,
+                          }));
+                          setFormErrors((prev) => {
+                            const copy = { ...prev };
+                            delete copy.pfa;
+                            return copy;
+                          });
+                        }}
+                        left
+                        name="pfaList"
+                        placeholder='Pension Fund Administrator (PFA)'
+                      />
+                    </div>
+                    {formErrors.pfa && (
+                      <p className="mt-1 text-xs text-red-600">{formErrors.pfa}</p>
+                    )}
+                  </div>
+
+                  {/* Phone Number */}
+                  <div>
+                    <label
+                      htmlFor="phone-input"
+                      className="block text-start text-[14px] font-semibold text-[#2D3748] mb-2"
+                    >
+                      Phone Number <span className="text-red-500 font-bold">*</span>
+                    </label>
+                    <input
+                      id="phone-input"
+                      type="tel"
+                      value={formData.phoneNumber}
+                      onChange={handlePhoneChange}
+                      maxLength={11}
+                      placeholder="Enter phone number."
+                      className={`w-full h-12 px-4 rounded-lg border text-[15px] outline-none transition-all ${formErrors.phoneNumber
+                          ? 'border-red-400 focus:ring-2 focus:ring-red-200'
+                          : 'border-slate-300 bg-white placeholder:text-slate-400 focus:border-[#00965E] focus:ring-2 focus:ring-[#00965E]/15'
+                        }`}
+                      onBlur={() => {
+                        if (formData.phoneNumber && !isValidNigerianMobile(formData.phoneNumber)) {
+                          setFormData((prev) => ({
+                            ...prev,
+                            phoneNumber: '',
+                          }));
+                          ShowMessage({
+                            position: 'center',
+                            status: false,
+                            message: 'Invalid Phone number!',
+                            data: null,
+                          });
+                        }
+                      }}
+                    />
+                    {formErrors.phoneNumber && (
+                      <p className="mt-1 text-xs text-red-600">{formErrors.phoneNumber}</p>
+                    )}
+                  </div>
+                  {/* Phone Number */}
+                  <div>
+                    <label
+                      htmlFor="phone-input"
+                      className="block text-start text-[14px] font-semibold text-[#2D3748] mb-2"
+                    >
+                     Address <span className="text-red-500 font-bold">*</span>
+                    </label>
+                    <textarea
+                      id="address-input"
+                      value={formData.address}
+                      maxLength={99}
+                      rows={2}
+                      onChange={(e)=>handleAddressChange(e)}
+                      placeholder="Enter address."
+                      className={`w-full px-4 py-2.5 rounded-lg border text-[15px] outline-none transition-all resize-none ${
+                        formErrors.address
+                          ? 'border-red-400 focus:ring-2 focus:ring-red-200'
+                          : 'border-slate-300 bg-white placeholder:text-slate-400 focus:border-[#00965E] focus:ring-2 focus:ring-[#00965E]/15'
+                      }`}
+                    >
+                      {formData.address}
+                    </textarea>
+                    {formErrors.address && (
+                      <p className="mt-1 text-xs text-red-600">{formErrors.address}</p>
+                    )}
+                  </div>
+                  {/* Job Type */}
+                  <div>
+                    <label
+                      htmlFor="job-type-select"
+                      className="block text-[14px] text-start font-semibold text-[#2D3748] mb-2"
+                    >
+                      Select your Job type <span className="text-red-500 font-bold">*</span>
+                    </label>
+                    <div className="relative text-start">
+                      <BaseSelect
+                        list={jobTypeList}
+                        placeholder="Select Your job type"
+                        custom
+                        value={formData.jobTypeName || ''}
+                        onValueChange={({ name, code }) => {
+                          setFormData((prev) => ({
+                            ...prev,
+                            jobTypeCode: code,
+                            jobTypeName: name,
+                          }));
+                          setFormErrors((prev) => {
+                            const copy = { ...prev };
+                            delete copy.jobType;
+                            return copy;
+                          });
+                        }}
+                        left
+                        name="jobTypeList"
+                      />
+                    </div>
+                    {formErrors.jobType && (
+                      <p className="mt-1 text-xs text-red-600">{formErrors.jobType}</p>
+                    )}
+                  </div>
+                <StateLGAButton 
                 formData={formData}
-                onOpenConsentForm={(accepted)=>onShowConstenForm(accepted)}
-                accepted={accepted}
+                formErrors={formErrors.stateCode}
+                handleOpenLocationModal={()=>{
+                  setShowState(true)
+                }}
                 />
-                {/* Primary Green "Next" Submit Button */}
-                <div className="pt-1">
+                  {/* Upload Signature Button / Preview */}
+                  <div>
+                    <input
+                      ref={signatureInputRef}
+                      type="file"
+                      accept="image/png,image/jpeg,application/pdf"
+                      onChange={handleSignatureUpload}
+                      className="hidden"
+                    />
+
+                    {!formData.signatureFile ? (
+                      <button
+                        type="button"
+                        onClick={() => signatureInputRef.current?.click()}
+                        className={`w-full h-12 px-4 rounded-lg border bg-white hover:bg-slate-50 active:bg-slate-100 flex items-center justify-center gap-2.5 text-[15px] font-medium text-slate-900 transition-colors cursor-pointer ${formErrors.signature ? 'border-red-400' : 'border-slate-300'
+                          }`}
+                      >
+                        <Upload className="w-5 h-5 stroke-[2]" />
+                        <span>Upload Signature</span>
+                      </button>
+                    ) : (
+                      <div className="w-full p-3 rounded-lg border border-emerald-300 bg-emerald-50/40 flex items-center justify-between gap-3">
+                        <div className="flex items-center gap-3 min-w-0">
+                          {formData.signature ? (
+                            <img
+                              src={formData.signature}
+                              alt="Signature preview"
+                              className="h-9 object-cover w-16 object-contain bg-white rounded border border-slate-200 "
+                            />
+                          ) : (
+                            <div className="w-9 h-9 rounded bg-emerald-100 text-[#00965E] flex items-center justify-center shrink-0">
+                              <FileSignature className="w-5 h-5" />
+                            </div>
+                          )}
+                          <div className="min-w-0">
+                            <p className="text-xs font-semibold text-slate-800 truncate">
+                              {formData.signatureFile.name}
+                            </p>
+                            <p className="text-[11px] text-emerald-700">Signature attached</p>
+                          </div>
+                        </div>
+
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setFormData((prev) => ({
+                              ...prev,
+                              signatureFile: null,
+                              signaturePreviewUrl: null,
+                            }))
+                          }
+                          aria-label="Remove signature"
+                          className="p-1.5 text-slate-400 hover:text-red-600 rounded-md transition-colors cursor-pointer"
+                        >
+                          <X className="w-4 h-4" />
+                        </button>
+                      </div>
+                    )}
+
+                    {formErrors.signature && (
+                      <p className="mt-1 text-xs text-red-600">{formErrors.signature}</p>
+                    )}
+                  </div>
+                  {formData.signatureUrl && <NextOfKinButton
+                    formData={formData}
+                    openModal={() => setShowNextOfKin(true)}
+                  />}
+                  {formData?.signatureUrl && <ConsentFormButton
+                    error={formErrors.consentForm}
+                    formData={formData}
+                    onOpenForm={()=>{
+                      setConsentModal(true)
+                    }}
+                  />}
+                  {/* Submit */}
                   <button
                     type="submit"
                     disabled={isSubmitting}
-                    className="w-full h-13 py-3.5 rounded-xl bg-[#00965E] hover:bg-[#008251] active:bg-[#006F45] text-white text-[16px] font-semibold shadow-sm transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-70"
+                    className="w-full h-12 rounded-lg bg-[#00965E] hover:bg-[#007F4F] disabled:opacity-60 text-white font-semibold text-sm transition-colors cursor-pointer"
                   >
-                    {isSubmitting ? (
-                      <>
-                        <Loader2 className="w-5 h-5 animate-spin" />
-                        <span>Processing...</span>
-                      </>
-                    ) : (
-                      <span>Next</span>
-                    )}
+                    {isSubmitting ? 'Submitting...' : 'Complete Registration'}
                   </button>
                 </div>
-              </div>
-            )}
-
-            {/* ==============================================================
-                5. LOCKED STATE PLACEHOLDER (Before NIN Verification)
-               ============================================================== */}
-            {ninStatus !== 'verified' && (
-              <div className="pt-2">
-                <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50/70 p-4 text-center space-y-1.5">
-                  <div className="w-8 h-8 rounded-full bg-slate-100 text-slate-400 flex items-center justify-center mx-auto">
-                    <ShieldCheck className="w-4 h-4" />
-                  </div>
-                  <p className="text-xs font-medium text-slate-600">
-                    Additional Enrollment Details Locked
-                  </p>
-                  <p className="text-[11px] text-slate-400 max-w-xs mx-auto leading-relaxed">
-                    Verify your 11-digit NIN above to unlock PFA selection, contact details, job
-                    type, and signature upload.
-                  </p>
-                </div>
-              </div>
-            )}
-          </div>:<div >
-            </div>}
-        </form>
-
-        {/* Success Confirmation Toast/Banner */}
-        {submitSuccess && (
-          <div className="mt-5 p-4 rounded-xl bg-[#00965E] text-white text-sm flex items-center justify-between shadow-md">
-            <div className="flex items-center gap-2.5">
-              <CheckCircle2 className="w-5 h-5 shrink-0" />
-              <div>
-                <p className="font-semibold">Enrollment Step Completed</p>
-                <p className="text-xs text-emerald-100">
-                  Your verified NIN and PFA details have been saved.
-                </p>
-              </div>
+              )}
             </div>
-            <button
-              type="button"
-              onClick={() => setSubmitSuccess(false)}
-              className="text-emerald-100 hover:text-white p-1"
-            >
-              <X className="w-4 h-4" />
-            </button>
-          </div>
-        )}
+          )}
+        </form>
       </div>
+      {showCamra && <CameraView
+        onChange={(file, base64) => {
+          setFormData({
+            ...formData,
+            avatarBase64: base64,
+            photoFile: file
+          })
+          setShowCamera(false)
+        }}
+        onClose={() => {
+          setShowCamera(false)
+        }}
+      />}
+      {showNextOfKin && <NextOfKinForm
+        onClose={() => setShowNextOfKin(false)}
+        formData={formData}
+        onSave={(data) => {
+          setFormData({ ...formData, ...data })
+          setShowNextOfKin(false)
+        }}
+      />}
+      {showConsentModal && <ConsentFormModal 
+      formData={formData}
+      onClose={()=>{
+        setConsentModal(false)
+      }}
+      onSave={(data,file)=>{
+        setFormData({ ...formData, consentFormBase64:data,consentFormFile:file })
+        setConsentModal(false)
+      }}
+      />}
+      {showState && <StateModal 
+     onClose={()=>{
+        setShowState(false)
+      }}
+      save={(data)=>{
+          setFormData({ ...formData,...data})
+          setShowState(false);
+      }}
+      formData={formData}
+      />}
+      {showSuccess && <SuccessComponent 
+      onPay={()=>{
 
-      {/* Subtle Demo Helper Footer */}
-      {!formData.avatarUrl ?<p className="mt-4 text-xs text-slate-400 text-center">
-        Tip: capture your face by clicking the camera icon.
-      </p>:<p className="mt-4 text-xs text-slate-400 text-center">
-        Tip: Enter any 11 digits (e.g. <span className="font-mono text-slate-500">12345678901</span>)
-        to verify NIN and reveal the remaining form fields.
-      </p>}
-
-      {/* Inline keyframe style for smooth reveal */}
-      <style>{`
-        @keyframes fadeIn {
-          from {
-            opacity: 0;
-            transform: translateY(8px);
-          }
-          to {
-            opacity: 1;
-            transform: translateY(0);
-          }
-        }
-        .animate-fadeIn {
-          animation: fadeIn 0.32s ease-out forwards;
-        }
-      `}</style>
-      {showCamera && <CameraView
-            onSuccess={(base64: string) => {
-                reduceImageSize(base64).then((res) => {
-                    setFormData({
-                        ...formData,
-                        avatarUrl: res
-                    })
-                    setShowCamera(false);
-                })
-            }}
-            onClose={() => {
-                setShowCamera(false);
-            }}
-        />}
+      }}
+      email=''
+      trackingId=''
+      firstCommissionAmount={10}
+      pfaName=''
+      rsaPin={formData?.rsaPin}
+      userIsAgent={false}
+      />}
     </div>
   );
 }

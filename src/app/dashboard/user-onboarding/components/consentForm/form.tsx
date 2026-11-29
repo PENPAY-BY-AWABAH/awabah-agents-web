@@ -3,30 +3,48 @@
 import BaseModal from "@/app/components/baseModal";
 import { CheckSquare, ShieldCheck, Square } from "lucide-react";
 import { useRef, useState } from "react";
-import { SignUpProps } from "../../page";
 import html2canvas from "html2canvas";
 import moment from "moment";
+import { BaseLoader } from "@/app/components/baseLoader";
+import { SignUpProps } from "@/app/includes/types";
+import { htmlElementToPdfFile } from "@/app/includes/functions";
 
 interface ConsentFormProps {
   formData: SignUpProps;
   onClose: () => void;
-  onAccepted: (path: string) => void;
+  onSave: (path: string, file: File) => void;
 }
 
 const R2_PUBLIC_BASE_URL =
   "https://pub-29983edc20e94bc3b1a81705aa08f9d5.r2.dev";
 
-export default function ConsentForm({
+function canvasToFile(canvas: HTMLCanvasElement, fileName: string): Promise<File> {
+  return new Promise((resolve, reject) => {
+    canvas.toBlob((blob) => {
+      if (!blob) {
+        reject(new Error("Failed to convert canvas to image blob"));
+        return;
+      }
+      const file = new File([blob], fileName, {
+        type: blob.type || "image/png",
+        lastModified: Date.now(),
+      });
+      resolve(file);
+    }, "image/png");
+  });
+}
+
+export default function ConsentFormModal({
+  onSave,
   formData,
   onClose,
-  onAccepted,
 }: ConsentFormProps) {
   const [accepted, setAccepted] = useState<boolean>(false);
   const [submitting, setSubmitting] = useState<boolean>(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const divRef = useRef<HTMLDivElement>(null);
 
-  const captureAndUploadConsent = async (): Promise<string | null> => {
+  const captureConsent = async (): Promise<{ key: string; file: File } | null> => {
     if (!divRef.current) return null;
 
     const canvas = await html2canvas(divRef.current, {
@@ -35,15 +53,18 @@ export default function ConsentForm({
       backgroundColor: "#ffffff",
     });
 
+    const trackingId = `consent-form-${formData?.nin || "unknown"}`;
+    const file = await canvasToFile(canvas, `${trackingId}.png`);
+
     const base64String = canvas.toDataURL("image/png");
     const base64Data = base64String.includes(",")
       ? base64String.split(",")[1]
       : base64String;
 
-    const trackingId = `consent-form-${formData?.nin || "unknown"}`;
     const body = new FormData();
     body.append("trackingId", trackingId);
     body.append("base64", base64Data);
+    body.append("file", file);
 
     const uploadRes = await fetch("/api/upload-consent", {
       method: "POST",
@@ -58,26 +79,28 @@ export default function ConsentForm({
     if (!upload?.status || !upload?.data?.key) {
       return null;
     }
-
-    return String(upload.data.key);
+    const pdfFile = await htmlElementToPdfFile(divRef.current);
+    return {
+      key: String(upload.data.key),
+      file:pdfFile
+    };
   };
 
   const handleSaveConsent = async () => {
     if (!accepted || submitting) return;
-
     setSubmitting(true);
     setErrorMsg(null);
 
     try {
-      const key = await captureAndUploadConsent();
-      if (!key) {
+      const result = await captureConsent();
+      if (!result) {
         setErrorMsg("Failed to upload consent form. Please try again.");
         return;
       }
 
-      const cleanKey = key.replace(/^\/+/, "");
+      const cleanKey = result.key.replace(/^\/+/, "");
       const fullUrl = `${R2_PUBLIC_BASE_URL}/${cleanKey}`;
-      onAccepted(fullUrl);
+      onSave(fullUrl, result.file);
     } catch {
       setErrorMsg("An error occurred while saving your consent form.");
     } finally {
@@ -113,7 +136,7 @@ export default function ConsentForm({
       }
       type="md"
     >
-      <div className="flex-1 overflow-y-auto max-h-[90vh] border-t border-slate-100">
+      <div className="flex-1 overflow-scroll h-[90vh] border-t border-slate-100">
         <style>{`
           .page {
             margin: 0 auto;
@@ -350,9 +373,9 @@ export default function ConsentForm({
             <div className="field">
               <label>Signature:</label>
               <div className="line">
-                {formData?.signature ? (
+                {formData?.signatureUrl ? (
                   <img
-                    src={formData.signature}
+                    src={formData.signatureUrl}
                     alt="Applicant signature"
                     crossOrigin="anonymous"
                     className="signature-img"
@@ -405,28 +428,28 @@ export default function ConsentForm({
             <p className="mt-2 text-xs font-medium text-red-600">{errorMsg}</p>
           )}
         </div>
-          <div className="px-6 py-4 mb-[180px]  border-t border-slate-100 bg-slate-50/70 flex items-center justify-end gap-2.5 shrink-0">
-        <button
-          type="button"
-          onClick={onClose}
-          disabled={submitting}
-          className="px-4 py-2 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold transition-colors cursor-pointer disabled:opacity-50"
-        >
-          Cancel
-        </button>
-        <button
-          type="button"
-          disabled={!accepted || submitting}
-          onClick={handleSaveConsent}
-          className="px-4 py-2 rounded-lg bg-[#00965E] hover:bg-[#008251] text-white text-xs font-semibold shadow-xs transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
-        >
-          {submitting ? "Uploading..." : "Accept & Continue"}
-        </button>
-      </div>
-      </div>
 
-      {/* Modal Footer */}
-    
+        <div className="px-6 py-4 border-t mb-[120px] border-slate-100 bg-slate-50/70 flex items-center justify-end gap-2.5 shrink-0">
+          <button
+            type="button"
+            onClick={onClose}
+            disabled={submitting}
+            className="px-4 py-2 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold transition-colors cursor-pointer disabled:opacity-50"
+          >
+            Cancel
+          </button>
+          <button
+            type="button"
+            disabled={!accepted || submitting}
+            onClick={handleSaveConsent}
+            className="px-4 py-2 rounded-lg bg-[#00965E] hover:bg-[#008251] text-white text-xs font-semibold shadow-xs transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+          >
+            {submitting ? "Uploading..." : "Accept & Continue"}
+          </button>
+        </div>
+
+        {submitting && <BaseLoader modal size={"md"} color={"green"} />}
+      </div>
     </BaseModal>
   );
 }

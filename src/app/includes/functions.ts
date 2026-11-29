@@ -3,6 +3,7 @@ import { useState } from "react";
 import { toast } from "react-toastify";
 import { CONSTANT, ErrorMap, ROUTES } from "./constants";
 import { useRouter } from "next/navigation";
+import { jsPDF } from "jspdf";
 interface ApiResponse {
     status:boolean;
     message:string;
@@ -370,3 +371,67 @@ export function isValidNigerianMobile(input:string) {
   const regex = new RegExp(`^(?:\\+?234|0)(${prefixPattern})\\d{7}$`);
   return regex.test(cleaned);
 }
+
+export const fileToBase64 = (file:File):Promise<string> => {
+  return new Promise((resolve, reject) => {
+    if (!file) {
+      return reject("Please select a file.");
+    }
+
+    const reader = new FileReader();
+    reader.readAsDataURL(file);
+
+    reader.onload = () => resolve(reader.result as string);
+    reader.onerror = (error) => reject(error);
+  });
+};
+
+export function base64ToFile(
+  base64String: string,
+  fileName: string,
+  mimeType?: string
+): File {
+  // Strip optional data URL prefix (e.g., "data:image/png;base64,")
+  const base64Data: string = base64String.includes(",")
+    ? base64String.split(",")[1]
+    : base64String;
+
+  // Infer MIME type from data URL if not explicitly provided
+  const detectedMimeType: string =
+    mimeType ??
+    base64String.match(/^data:([^;]+);base64,/)?.[1] ??
+    "application/octet-stream";
+
+  // Decode Base64 to binary string
+  const binaryString: string = atob(base64Data);
+  const byteLength: number = binaryString.length;
+  const byteArray = new Uint8Array(byteLength);
+
+  for (let i = 0; i < byteLength; i++) {
+    byteArray[i] = binaryString.charCodeAt(i);
+  }
+
+  return new File([byteArray], fileName, { type: detectedMimeType });
+}
+
+
+export const htmlElementToPdfFile = async (
+  element: HTMLElement,
+  filename = "consentform.pdf"
+): Promise<File> => {
+  const pdf = new jsPDF({
+    orientation: "portrait",
+    unit: "pt",
+    format: "a4",
+  });
+
+  await pdf.html(element, {
+    margin: [24, 24, 24, 24],
+    autoPaging: "text",
+    width: 547, 
+    windowWidth: element.scrollWidth,
+  });
+
+  const pdfBlob = pdf.output("blob");
+  return new File([pdfBlob], filename, { type: "application/pdf" });
+};
