@@ -1,7 +1,6 @@
+import { SignUpProps } from "@/app/includes/types";
 import { AlertCircle, CheckCircle2, Info, Loader2, RefreshCw, X } from "lucide-react";
 import { useState } from "react";
-import { SignUpProps } from "../../page";
-
 interface NINVerificationInput {
 ninStatus:"verified"|"verifying"|"failed"|"idle";
 bvnStatus:"verified"|"verifying"|"failed"|"idle";

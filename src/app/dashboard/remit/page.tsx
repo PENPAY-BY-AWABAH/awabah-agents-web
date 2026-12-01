@@ -140,7 +140,7 @@ const [listValidation,setListValidation] = useState<ValidationProp[]>([]);
                     }
                     const  data = {
                         ...formData,
-                        fullName:res.data?.name || "",
+                        fullName:res.data?.rsaDetail?.name || "",
                         isValid: true,
                         ...res.data[0],
                         // A registered phone number was entered: continue with the RSA PIN found for it (BAH-400).
@@ -178,7 +178,11 @@ const [listValidation,setListValidation] = useState<ValidationProp[]>([]);
             setLoading(true)
             const webhook = String(window.location.href).split("?").filter((a,i)=>i == 0).join("");
             remitMicroPension({
-                ...formData,
+                amount:formData.amount!,
+                fullName:formData.fullName!,
+                phoneNumber:formData.phoneNumber!,
+                providerId:formData.providerId!,
+                rsaPin:formData.rsaPin!,
                 callback_url:webhook,
                 paymentOption:value,
                 ...formData

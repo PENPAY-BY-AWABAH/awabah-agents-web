@@ -141,7 +141,7 @@ export default function ConsentFormModal({
           .page {
             margin: 0 auto;
             background: #ffffff;
-            padding: 20px;
+            padding:0px;
           }
 
           .header {

@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
 import BaseModal from "@/app/components/baseModal";
 import BaseSelect from "@/app/components/baseSelect";
 import { ItemProps, SignUpProps, StateLGAProp } from "@/app/includes/types";
@@ -93,10 +94,10 @@ const StateModal = ({ onClose, save, formData }: StateModalProps) => {
   return (
     <BaseModal
       onClose={onClose}
-      slideUp
-      slideUpOnMobile
+      slideUp={true}
+      slideUpOnMobile={true}
       type="sm"
-      bodyClass="top-[23%] h-[400px]"
+      bodyClass="top-[23%] h-[350px]"
       title={
         <div className="flex items-center gap-2.5">
           <div className="w-8 h-8 rounded-full bg-emerald-100 text-[#00965E] flex items-center justify-center">
@@ -115,7 +116,7 @@ const StateModal = ({ onClose, save, formData }: StateModalProps) => {
     >
       <div className="w-full">
         {/* Modal Body */}
-        <div className="p-6 space-y-4">
+        <div className="">
           {/* State Dropdown */}
           <div>
             <BaseSelect
@@ -146,15 +147,15 @@ const StateModal = ({ onClose, save, formData }: StateModalProps) => {
               left
               list={
                 listOfLGA.map((a: any) => ({
-                  title: a.name ?? a.Name,
-                  name: a.name ?? a.Name,
-                  value: a.Code ?? a.code ?? a.name ?? a.Name,
+                  title: a.name,
+                  name: a.name,
+                  value: a.Code,
                 })) as unknown as ItemProps[]
               }
               name="lgaName"
               required
               onValueChange={({ name, value }) => handleLgaChange(name, value)}
-              value={stateForm?.lgaCode ?? ""}
+              value={stateForm?.lgaName ?? ""}
               placeholder="Select a Local government area"
               label="Local Government Area"
             />
@@ -162,11 +163,11 @@ const StateModal = ({ onClose, save, formData }: StateModalProps) => {
         </div>
 
         {/* Modal Footer */}
-        <div className="px-6 py-4 border-t border-slate-100 bg-slate-50/70 flex items-center justify-end gap-2.5">
+        <div className="px-6 py-4 border-t border-slate-100  flex items-center justify-end gap-2.5">
           <button
             type="button"
             onClick={onClose}
-            className="px-4 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 transition-colors cursor-pointer"
+            className="px-4 py-2 rounded-lg  text-xs font-semibold text-slate-700 transition-colors cursor-pointer"
           >
             Cancel
           </button>

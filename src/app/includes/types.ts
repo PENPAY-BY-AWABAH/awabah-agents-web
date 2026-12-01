@@ -123,4 +123,5 @@ export interface SignUpProps {
     jobTypeName?:string;
     signatureUrl?:string;
     documentUploadId?:string;
+    setId?:string;
 }

@@ -1,70 +1,27 @@
 /* eslint-disable react-hooks/exhaustive-deps */
-/* eslint-disable @next/next/no-img-element */
 /* eslint-disable @typescript-eslint/no-explicit-any */
 "use client"
-import { useRouter, useSearchParams } from "next/navigation";
-import {useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+import {useEffect, useState } from "react";
 import useHttpHook from "@/app/includes/useHttpHook";
 import { CONSTANT} from "@/app/includes/constants";
 import { BackIcon } from "@/app/assets/back-icon";
-import { ItemProps, StateLGAProp } from "@/app/includes/types";
+import { ItemProps } from "@/app/includes/types";
 import useCommissionStore from "@/app/includes/store";
 import AdultRegistration from "./components/adultRegistration";
 import MinoRegistration from "./components/minoRegistration";
-type RegisterProps = "User Details" | "Verify Email" | "Next Of Kin" | "Success" | "Pay" | "Employment Details" | "Parent / Guardian Details" | "Bank Details" | "Consent Agreement";
 
-export const reduceImageSize = (base64String: string, quality: number = 0.7, maxWidth: number = 1000, maxHeight: number = 1000): Promise<string> => {
-    return new Promise((resolve) => {
-        const img = new Image();
-        img.src = base64String;
-        img.onload = () => {
-            const canvas = document.createElement('canvas');
-            let width = img.width;
-            let height = img.height;
 
-            // Calculate new dimensions while maintaining aspect ratio
-            if (width > height) {
-                if (width > maxWidth) {
-                    height = Math.round((height * maxWidth) / width);
-                    width = maxWidth;
-                }
-            } else {
-                if (height > maxHeight) {
-                    width = Math.round((width * maxHeight) / height);
-                    height = maxHeight;
-                }
-            }
-
-            canvas.width = width;
-            canvas.height = height;
-
-            const ctx = canvas.getContext('2d');
-            if (ctx) {
-                ctx.drawImage(img, 0, 0, width, height);
-            }
-
-            const compressedBase64 = canvas.toDataURL('image/jpeg', quality);
-            resolve(compressedBase64);
-        };
-    });
-};
 const Page = () => {
-    const fileUploadInputRef = useRef<HTMLInputElement>(null);
     const [listOfConsent, setListOfConsent] = useState<ItemProps[]>([]);
     const [userIsMinor, setUserMinor] = useState<boolean>(false);
-    const [section, setSection] = useState<RegisterProps>("User Details")
     const navigate = useRouter();
-    const { GetListOfPFA, RequestForRSAPIN, GetListOfSectors, GetListOfStates } = useHttpHook();
-
-    const searchParams = useSearchParams()
-    const email = searchParams.get('email');
-    const [referralCode, setReferralCode] = useState<string>("");
+    const { GetListOfPFA, GetListOfSectors } = useHttpHook();
     const { userDetails } = useCommissionStore()
 
     useEffect(() => {
         const referrer = localStorage.getItem(CONSTANT.LocalStore.referrer);
         if (referrer) {
-            setReferralCode(referrer);
             localStorage.removeItem(CONSTANT.LocalStore.referrer);
         }
     }, [userDetails])
@@ -79,7 +36,8 @@ const Page = () => {
                     return {
                         title: a.Sector,
                         name: a.Sector,
-                        value: a.EmployerCode
+                        value: a.EmployerCode,
+                        code: a.EmployerCode
                     }
                 })
                 setListOfConsent(data);
@@ -102,15 +60,6 @@ const Page = () => {
         ListOfSectors();
         GetPFAList();
     }, []);
-
-    const triggerClick = () => {
-        // Safely trigger the hidden input
-        if (fileUploadInputRef.current) {
-            fileUploadInputRef.current?.click();
-        }
-    };
-
-   
 
     return <div className="bg-white h-full lg:px-[100px] lg:py-[60px] overflow-none relative">
         <div className="mb-6 m-auto max-w-[500px]">

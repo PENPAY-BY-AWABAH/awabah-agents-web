@@ -1,6 +1,5 @@
 import { SignUpProps } from "@/app/includes/types";
-import { AlertCircle, CheckSquare, FileIcon, FileText, ShieldCheck, Square, X } from "lucide-react";
-import { useState } from "react";
+import { AlertCircle, FileIcon} from "lucide-react";
 interface ConsentFormButtonProps {
     error:string | null;
     formData:SignUpProps;

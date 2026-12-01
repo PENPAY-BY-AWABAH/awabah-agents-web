@@ -1,5 +1,4 @@
 "use client";
-/* eslint-disable @next/next/no-img-element */
 import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import { CONSTANT } from "../../includes/constants";
 

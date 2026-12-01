@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
 import { SignUpProps } from "@/app/includes/types";
 import { AlertCircle, MapPin } from "lucide-react";
 

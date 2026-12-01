@@ -1,6 +1,5 @@
 import { SignUpProps } from "@/app/includes/types";
-import { AlertCircle,FileText, Users } from "lucide-react";
-import { useState } from "react";
+import { AlertCircle, Users } from "lucide-react";
 interface NextOfKinFormButtonProps {
     error?:string;
     openModal:()=>void;

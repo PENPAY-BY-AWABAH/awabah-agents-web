@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useRef, ChangeEvent, FormEvent, useEffect } from 'react';
+import React, { useState, useRef, ChangeEvent, FormEvent } from 'react';
 import {
   Camera,
   Info,
@@ -15,10 +15,9 @@ import {
 } from 'lucide-react';
 import useHttpHook from '@/app/includes/useHttpHook';
 import BaseSelect from '@/app/components/baseSelect';
-import { ItemProps, NextOfKinProps, SignUpProps } from '@/app/includes/types';
+import { ItemProps, SignUpProps } from '@/app/includes/types';
 import { CameraView } from '../cameraView';
-import { CONSTANT } from '@/app/includes/constants';
-import { fileToBase64, isValidNigerianMobile } from '@/app/includes/functions';
+import { base64ToFile, fileToBase64, isValidNigerianMobile } from '@/app/includes/functions';
 import { BaseLoader } from '@/app/components/baseLoader';
 import ConsentFormButton from '../consentForm';
 import NextOfKinButton from '../nextOfButtonKin';
@@ -27,14 +26,6 @@ import ConsentFormModal from '../consentForm/form';
 import StateLGAButton from '../stateLga/button';
 import StateModal from '../stateLga';
 import { SuccessComponent } from '../success';
-interface VerifiedIdentity {
-  fullName: string;
-  dateOfBirth: string;
-  gender: string;
-  nin?: string;
-  bvn?: string;
-}
-
 interface AdultRegistrationProps {
   pfaList: ItemProps[];
   jobTypeList: ItemProps[];
@@ -44,18 +35,14 @@ export default function AdultRegistration({
   pfaList,
   jobTypeList,
 }: AdultRegistrationProps) {
-  const { VerifyNIN, ShowMessage, UploadPenCASFiles, VerifyBVN,SubmitPENCASPPPForm } = useHttpHook();
+  const { VerifyNIN, ShowMessage, UploadPenCASFiles,SubmitPENCASPPPForm } = useHttpHook();
   const [showConsentModal, setConsentModal] = useState<boolean>(false);
   const [ninStatus, setNinStatus] = useState<'idle' | 'verifying' | 'verified' | 'error'>('idle');
-  const [bvnStatus, setBvnStatus] = useState<'idle' | 'verifying' | 'verified' | 'error'>('idle');
   const [ninError, setNinError] = useState<string | null>(null);
-  const [bvnError, setBvnError] = useState<string | null>(null);
-  const [ninVerifiedData, setNINVerifiedData] = useState<VerifiedIdentity | null>(null);
-  const [bvnVerifiedData, setBVNVerifiedData] = useState<VerifiedIdentity | null>(null);
   const [loading, setLoading] = useState<boolean>(false);
   const [showNextOfKin, setShowNextOfKin] = useState<boolean>(false);
   const [showState, setShowState] = useState<boolean>(false);
-  const [formData, setFormData] = useState<SignUpProps>({
+  const initial = {
     nin: '',
     pfaName: '',
     bvn: '',
@@ -76,15 +63,16 @@ export default function AdultRegistration({
     nextOfKinStreetName: '',
     consentFormBase64: '',
     signatureUrl:''
-  });
+  };
+  const [formData, setFormData] = useState<SignUpProps>(initial);
 
   const [showAvatarTooltip, setShowAvatarTooltip] = useState<boolean>(false);
   const [showNinTooltip, setShowNinTooltip] = useState<boolean>(false);
-  const [showBvnTooltip, setShowBvnTooltip] = useState<boolean>(false);
   const [formErrors, setFormErrors] = useState<Record<string, string>>({});
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
   const [showCamra, setShowCamera] = useState<boolean>(false);
-  const [showSuccess, setShowSuccess] = useState<boolean>(true);
+  const [showSuccess, setShowSuccess] = useState<boolean>(false);
+  const [ninVerifiedData, setNINVerifiedData] = useState<{fullName:string} | null>(null);
   const signatureInputRef = useRef<HTMLInputElement>(null);
   const handleNinChange = (e: ChangeEvent<HTMLInputElement>) => {
     const rawValue = String(e.target.value);
@@ -92,7 +80,12 @@ export default function AdultRegistration({
       ...formData,
       nin: rawValue,
       trackingId: rawValue,
+      bvn:""
     })
+    setNINVerifiedData({
+        fullName:""
+      });
+     
     if (ninStatus === 'error') {
       setNinStatus('idle');
       setNinError(null);
@@ -103,22 +96,7 @@ export default function AdultRegistration({
     }
   };
 
-  const handleBvnChange = (e: ChangeEvent<HTMLInputElement>) => {
-    const rawValue = e.target.value.replace(/\D/g, '').slice(0, 11);
-    setFormData({
-      ...formData,
-      bvn: rawValue,
-    })
-    if (bvnStatus === 'error') {
-      setBvnStatus('idle');
-      setBvnError(null);
-    }
-
-    if (rawValue.length === 11 && bvnStatus === 'idle') {
-      triggerBVNVerification(rawValue, formData.nin!);
-    }
-  };
-
+ 
   const triggerNinVerification = (ninValue: string) => {
     if (ninValue.length !== 11) {
       setNinStatus('error');
@@ -128,10 +106,11 @@ export default function AdultRegistration({
 
     setNinStatus('verifying');
     setNinError(null);
+
     VerifyNIN(ninValue).then((res) => {
       if (!res?.status) {
         setNinStatus('error');
-        setNinError('NIN record not found in PENCOM database. Please check and retry.');
+        setNinError('This NIN is already linked to a Retirement Savings Account (RSA) PIN. Please contact your Pension Fund Administrator (PFA) to retrieve your existing PIN.');
         ShowMessage({
           position: "center",
           ...res
@@ -149,68 +128,22 @@ export default function AdultRegistration({
       });
   };
 
-  const triggerBVNVerification = (bvnValue: string, nin: string) => {
-    if (bvnValue.length !== 11) {
-      setBvnStatus('error');
-      setBvnError('Please enter a valid 11-digit Bank Verification Number.');
-      return;
-    }
-
-    setBvnStatus('verifying');
-    setBvnError(null);
-    VerifyBVN(bvnValue, nin).then((res) => {
-        if (!res?.status) {
-          setBvnStatus('error');
-          setBvnError('BVN record not found. Please check and retry.');
-          ShowMessage({
-            position: "center",
-            ...res
-          })
-          return;
-        }
-        setBVNVerifiedData({
-          ...res.data,
-          dateOfBirth: res.data?.dateOfBirth ?? '',
-          gender: res.data?.gender ?? '',
-          bvn: bvnValue,
-        });
-        setBvnStatus('verified');
-    }).catch(() => {
-        setBvnStatus('error');
-        setBvnError('Unable to verify BVN right now. Please try again.');
-      });
-  };
-
   const handleResetNin = () => {
     setNinStatus('idle');
     setNINVerifiedData(null);
     setNinError(null);
     setFormErrors((prev) => {
       const copy = { ...prev };
-      delete copy.nin;
-      return copy;
-    });
-    setFormData((prev) => ({
-      ...prev,
-      nin: '',
-      trackingId: '',
-    }));
-  };
-
-  const handleResetBvn = () => {
-    setBvnStatus('idle');
-    setBVNVerifiedData(null);
-    setBvnError(null);
-    setFormErrors((prev) => {
-      const copy = { ...prev };
-      delete copy.bvn;
       return copy;
     });
 
     setFormData({
-      ...formData,
-      bvn: ''
-    })
+      ...initial,
+      avatarBase64:formData.avatarBase64
+    });
+    setNINVerifiedData({
+        fullName:""
+      });
   };
 
 const MAX_FILE_SIZE = 5 * 1024 * 1024; // 5 MB
@@ -332,9 +265,7 @@ const handleAddressChange = (e: ChangeEvent<HTMLTextAreaElement>) => {
     if (ninStatus !== 'verified') {
       errors.nin = 'Please verify your NIN before proceeding.';
     }
-    if (bvnStatus !== 'verified') {
-      errors.bvn = 'Please verify your BVN before proceeding.';
-    }
+    
     if (!formData.pfaCode) {
       errors.pfa = 'Please select your Pension Fund Administrator.';
     }
@@ -359,42 +290,63 @@ const handleAddressChange = (e: ChangeEvent<HTMLTextAreaElement>) => {
     if (!formData.address) {
       errors.address = 'Please enter your address.';
     }
+    if(!formData.signatureUrl)
+    {
+      errors.signature = "Please select your signature file.";
+    }
 
     setFormErrors(errors);
     return Object.keys(errors).length === 0;
   };
 
-  const handleSubmit = (e: FormEvent) => {
+  const handleSubmit = async(e: FormEvent) => {
     e.preventDefault();
+    console.log(formData)
+    // return;
     if (!validateForm()) return;
     setIsSubmitting(true);
     setLoading(true);
+    if(formData.setId)
+    {
+      return setShowSuccess(true);
+    }
     UploadPenCASFiles({
      consentForm: formData.consentFormFile!,
-     portrait: formData.photoFile!,
+     portrait: base64ToFile(formData.avatarBase64!,'portrait.jpg'),
      signature: formData.signatureFile!,
      nin: formData.nin!,
     }).then((res)=>{
       if(res.status)
       {
+      setFormData({
+        ...formData,
+        documentUploadId:res.data?.documentUploadId
+      })
       SubmitPENCASPPPForm({
-        nin: formData.nin,
-        phoneNumber: formData.phoneNumber,
-        emailAddress: formData.email,
-        stateCode:formData.stateCode,
-        lgaCode:formData.lgaCode,
-        address:formData.address,
-        pfaCode:formData.pfaCode,
-        pfaName:formData.pfaName,
-        employerCode:formData.jobTypeCode,
-        documentUploadId:formData.documentUploadId
+        nin: formData.nin!,
+        phoneNumber: formData.phoneNumber!,
+        emailAddress: formData.email || (`ppp-user-${formData.nin}@yopmail.com`),
+        stateCode:formData.stateCode!,
+        lgaCode:formData.lgaCode!,
+        address:formData.address!,
+        pfaCode:formData.pfaCode!,
+        pfaName:formData.pfaName!,
+        employerCode:formData.jobTypeCode!,
+        documentUploadId:res.data?.documentUploadId,
+        userType:"adult"
     }).then((res)=>{
-  setLoading(false);
-  setIsSubmitting(false)
-  if(res.status)
-  {
-
-  }
+      setLoading(false);
+      setIsSubmitting(false)
+      if(res.status)
+      {
+        setFormData({
+        ...formData,
+        ...res.data
+      })
+      setShowSuccess(true)
+      }else{
+        ShowMessage({position:"center",...res})
+      }
     })
       }else{
         setLoading(false);
@@ -620,7 +572,7 @@ const handleAddressChange = (e: ChangeEvent<HTMLTextAreaElement>) => {
               </div>
 
               {ninStatus === 'verified' && ninVerifiedData && (
-                <div className="p-3.5 rounded-xl bg-emerald-50/90 border border-emerald-200 flex items-center gap-3">
+                <div className="px-2 py-1 rounded-xl bg-emerald-50/90 border border-emerald-200 flex items-center gap-3">
                   <div className="w-8 h-8 rounded-full bg-emerald-100 text-[#00965E] flex items-center justify-center shrink-0">
                     <UserCheck className="w-4 h-4" />
                   </div>
@@ -637,154 +589,8 @@ const handleAddressChange = (e: ChangeEvent<HTMLTextAreaElement>) => {
                 </div>
               )}
 
-              {/* BVN Input */}
-              {ninStatus === 'verified' && (
-                <div>
-                  <div className="flex items-center justify-between mb-2">
-                    <label
-                      htmlFor="bvn-input"
-                      className="flex items-center gap-1.5 text-[14px] font-semibold text-[#2D3748]"
-                    >
-                      <button
-                        type="button"
-                        onClick={() => setShowBvnTooltip((prev) => !prev)}
-                        aria-label="BVN information"
-                        className="text-slate-500 hover:text-slate-700 cursor-pointer"
-                      >
-                        <Info className="w-4 h-4 stroke-[1.8]" />
-                      </button>
-                      <span>
-                        BVN (Bank Verification Number){' '}
-                        <span className="text-red-500 font-bold">*</span>
-                      </span>
-                    </label>
-
-                    {bvnStatus === 'verified' && (
-                      <button
-                        type="button"
-                        onClick={handleResetBvn}
-                        className="text-xs font-medium text-[#00965E] hover:underline flex items-center gap-1 cursor-pointer"
-                      >
-                        <RefreshCw className="w-3 h-3" />
-                        Change BVN
-                      </button>
-                    )}
-                  </div>
-
-                  {showBvnTooltip && (
-                    <div className="mb-2.5 p-2.5 bg-slate-100 border border-slate-200 rounded-lg text-xs text-slate-600 flex items-start justify-between gap-2">
-                      <span>
-                        Dial <strong>*565*0#</strong> on your bank-registered phone number to
-                        retrieve your 11-digit BVN.
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => setShowBvnTooltip(false)}
-                        className="text-slate-400 hover:text-slate-600"
-                      >
-                        <X className="w-3.5 h-3.5" />
-                      </button>
-                    </div>
-                  )}
-
-                  <div className="relative flex items-center">
-                    <input
-                      id="bvn-input"
-                      type="text"
-                      inputMode="numeric"
-                      maxLength={11}
-                      disabled={bvnStatus === 'verified' || bvnStatus === 'verifying'}
-                      value={formData.bvn}
-                      onChange={handleBvnChange}
-                      placeholder="Enter BVN."
-                      className={`w-full h-12 px-4 pr-28 rounded-lg border text-[15px] transition-all outline-none ${bvnStatus === 'verified'
-                          ? 'bg-emerald-50/60 border-emerald-500 text-slate-800 font-medium'
-                          : bvnStatus === 'error'
-                            ? 'border-red-400 bg-red-50/30 focus:ring-2 focus:ring-red-200'
-                            : 'border-slate-300 bg-white placeholder:text-slate-400 focus:border-[#00965E] focus:ring-2 focus:ring-[#00965E]/15'
-                        }`}
-                    />
-
-                    <div className="absolute right-2 flex items-center">
-                      {bvnStatus === 'idle' && (
-                        <button
-                          type="button"
-                          onClick={() => triggerBVNVerification(formData.bvn!, formData.nin!)}
-                          disabled={(formData.nin || "").length < 11}
-                          className={`px-3 py-1.5 rounded-md text-xs font-semibold transition-all ${(formData.nin || "").length === 11
-                              ? 'bg-[#00965E] text-white hover:bg-[#007F4F] cursor-pointer shadow-xs'
-                              : 'bg-slate-100 text-slate-400 cursor-not-allowed'
-                            }`}
-                        >
-                          Verify
-                        </button>
-                      )}
-
-                      {bvnStatus === 'verifying' && (
-                        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-amber-50 text-amber-700 text-xs font-medium">
-                          <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                          Verifying
-                        </span>
-                      )}
-
-                      {bvnStatus === 'verified' && (
-                        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-emerald-100 text-emerald-800 text-xs font-semibold">
-                          <CheckCircle2 className="w-3.5 h-3.5 text-[#00965E]" />
-                          Verified
-                        </span>
-                      )}
-
-                      {bvnStatus === 'error' && (
-                        <button
-                          type="button"
-                          onClick={() => triggerBVNVerification(formData.bvn!, formData.nin!)}
-                          className="px-2.5 py-1 rounded-md bg-red-100 text-red-700 hover:bg-red-200 text-xs font-semibold cursor-pointer"
-                        >
-                          Retry
-                        </button>
-                      )}
-                    </div>
-                  </div>
-
-                  {bvnStatus === 'error' && bvnError ? (
-                    <p className="mt-1.5 text-xs text-red-600 flex items-center gap-1">
-                      <AlertCircle className="w-3.5 h-3.5 shrink-0" />
-                      {bvnError}
-                    </p>
-                  ) : (
-                    bvnStatus !== 'verified' && (
-                      <div className="mt-1.5 flex items-center justify-between text-xs text-slate-400">
-                        <span>Enter 11-digit BVN to unlock remaining fields</span>
-                        <span className="font-mono">{(formData.nin || "").length}/11</span>
-                      </div>
-                    )
-                  )}
-                  {formErrors.bvn && bvnStatus !== 'verified' && (
-                    <p className="mt-1 text-xs text-red-600">{formErrors.bvn}</p>
-                  )}
-                </div>
-              )}
-
-              {bvnStatus === 'verified' && bvnVerifiedData && (
-                <div className="p-3.5 rounded-xl bg-emerald-50/90 border border-emerald-200 flex items-center gap-3">
-                  <div className="w-8 h-8 rounded-full bg-emerald-100 text-[#00965E] flex items-center justify-center shrink-0">
-                    <UserCheck className="w-4 h-4" />
-                  </div>
-                  <div className="text-xs space-y-0.5 flex-1">
-                    <div className="flex items-center justify-between">
-                      <span className="font-bold text-emerald-950 uppercase tracking-wide">
-                        {bvnVerifiedData.fullName}
-                      </span>
-                      <span className="text-[11px] font-medium text-emerald-700 bg-emerald-100/80 px-2 py-0.5 rounded-full">
-                        BVN Match
-                      </span>
-                    </div>
-                  </div>
-                </div>
-              )}
-
               {/* Progressively Disclosed Fields */}
-              {ninStatus === 'verified' && bvnStatus === 'verified' && (
+              {ninStatus === 'verified' && (
                 <div className="space-y-5 pt-1">
                   {/* PFA */}
                   <div>
@@ -951,9 +757,9 @@ const handleAddressChange = (e: ChangeEvent<HTMLTextAreaElement>) => {
                     ) : (
                       <div className="w-full p-3 rounded-lg border border-emerald-300 bg-emerald-50/40 flex items-center justify-between gap-3">
                         <div className="flex items-center gap-3 min-w-0">
-                          {formData.signature ? (
+                          {formData.signatureUrl ? (
                             <img
-                              src={formData.signature}
+                              src={formData.signatureUrl}
                               alt="Signature preview"
                               className="h-9 object-cover w-16 object-contain bg-white rounded border border-slate-200 "
                             />
@@ -976,7 +782,7 @@ const handleAddressChange = (e: ChangeEvent<HTMLTextAreaElement>) => {
                             setFormData((prev) => ({
                               ...prev,
                               signatureFile: null,
-                              signaturePreviewUrl: null,
+                              signatureUrl: "",
                             }))
                           }
                           aria-label="Remove signature"
@@ -1020,8 +826,8 @@ const handleAddressChange = (e: ChangeEvent<HTMLTextAreaElement>) => {
         onChange={(file, base64) => {
           setFormData({
             ...formData,
-            avatarBase64: base64,
-            photoFile: file
+            avatarBase64:base64,
+            photoFile:base64ToFile(base64,"portrait.png","image/png")
           })
           setShowCamera(false)
         }}
@@ -1058,16 +864,9 @@ const handleAddressChange = (e: ChangeEvent<HTMLTextAreaElement>) => {
       formData={formData}
       />}
       {showSuccess && <SuccessComponent 
-      onPay={()=>{
-
-      }}
-      email=''
-      trackingId=''
-      firstCommissionAmount={10}
-      pfaName=''
-      rsaPin={formData?.rsaPin}
-      userIsAgent={false}
-      />}
+      formData={formData}
+      onClose={()=>setShowSuccess(false)}
+      />} 
     </div>
   );
 }

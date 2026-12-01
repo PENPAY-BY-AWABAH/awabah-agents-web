@@ -639,7 +639,16 @@ const updatePIN = (data:any)=>{
             })
         })
     }
-    const remitMicroPension = (data:any)=>{
+    const remitMicroPension = (data:{
+        amount:string;
+        providerId:string;
+        phoneNumber:string;
+        fullName:string;
+        rsaPin:string;
+        pfaName?:string;
+        paymentOption:string;
+        callback_url:string;
+    })=>{
         return new Promise<ApiResponse>((resolve) => {
          setLoading(true);
            call({
@@ -1267,6 +1276,19 @@ const SubmitPENCASPPPForm =  (data:any)=>{
    })
 })
 }
+const HandleGenerateRSAPIN  =  ({type,setId,nin}:{nin:string;setId:string;type:"adult"|"minor"})=>{
+ setLoading(true);
+ return new Promise<ApiResponse>((resolve) => {
+ call({
+  path:`pencas-get-rsa-status-for-${type}`,
+  body:{setId,nin},
+  method:"POST",
+  requestType:"json"
+}).then((res) => {
+    resolve(res);
+   })
+})
+}
     return {
         loading,
         handleGetTransactions,
@@ -1340,7 +1362,8 @@ const SubmitPENCASPPPForm =  (data:any)=>{
         VerifyBVN,
         handlePencasNextOfKin,
         UploadPenCASFiles,
-        SubmitPENCASPPPForm
+        SubmitPENCASPPPForm,
+        HandleGenerateRSAPIN
     }
 }
 export default useHttpHook;

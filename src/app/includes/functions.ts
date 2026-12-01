@@ -435,3 +435,47 @@ export const htmlElementToPdfFile = async (
   const pdfBlob = pdf.output("blob");
   return new File([pdfBlob], filename, { type: "application/pdf" });
 };
+
+export function isValidRsaPin(pin:string) {
+  if (typeof pin !== "string") {
+    return false;
+  }
+  const normalized = pin.trim();
+  const pattern = /^PEN\d{12}$/;
+  return pattern.test(normalized);
+}
+export const reduceImageSize = (base64String: string, quality: number = 0.7, maxWidth: number = 1000, maxHeight: number = 1000): Promise<string> => {
+    return new Promise((resolve) => {
+        const img = new Image();
+        img.src = base64String;
+        img.onload = () => {
+            const canvas = document.createElement('canvas');
+            let width = img.width;
+            let height = img.height;
+
+            // Calculate new dimensions while maintaining aspect ratio
+            if (width > height) {
+                if (width > maxWidth) {
+                    height = Math.round((height * maxWidth) / width);
+                    width = maxWidth;
+                }
+            } else {
+                if (height > maxHeight) {
+                    width = Math.round((width * maxHeight) / height);
+                    height = maxHeight;
+                }
+            }
+
+            canvas.width = width;
+            canvas.height = height;
+
+            const ctx = canvas.getContext('2d');
+            if (ctx) {
+                ctx.drawImage(img, 0, 0, width, height);
+            }
+
+            const compressedBase64 = canvas.toDataURL('image/jpeg', quality);
+            resolve(compressedBase64);
+        };
+    });
+};

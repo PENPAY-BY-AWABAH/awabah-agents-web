@@ -12,7 +12,7 @@ interface ListItemPros {
     selected?:boolean;
     action:string;
 }
-export const PaymentOptionsModal = ({onClose,details:_details,onPayment}:{onClose:()=>void;details:PaymentResponseProp;onPayment:(gateway:string)=>void})=>{
+export const PaymentOptionsModal = ({onClose,zIndex,details:_details,onPayment}:{onClose:()=>void;details:PaymentResponseProp;onPayment:(gateway:string)=>void;zIndex?:number})=>{
     const [List,setList] = useState<ListItemPros[]>([
     {
         icon:<MonnifyLogo />,
@@ -34,6 +34,7 @@ const [selectedOption,setSelectedOption] = useState<string>(List[0].action);
         onClose={()=>{
             onClose()
         }}
+        zIndex={zIndex}
         >
         <div>
         <div className="mt-5 ">
