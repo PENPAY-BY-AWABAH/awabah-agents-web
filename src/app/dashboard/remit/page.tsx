@@ -138,6 +138,10 @@ const [listValidation,setListValidation] = useState<ValidationProp[]>([]);
                     {
                     return setListValidation(res.data?.list || []);
                     }
+                     if(res.data?.rsaDetail?.name)
+                    {
+                        res.data.name = res.data?.rsaDetail?.name;
+                    }
                     const  data = {
                         ...formData,
                         fullName:res.data?.rsaDetail?.name || "",
