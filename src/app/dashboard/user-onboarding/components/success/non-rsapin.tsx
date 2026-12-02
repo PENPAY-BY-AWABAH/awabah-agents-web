@@ -81,9 +81,14 @@ export default function NONPINComponent({
               ...prev,
               ...formData,
               rsaPin: decodedPin,
+              trackingId: res.data?.trackingId || '',
             }));
             setStage('success');
             localStorage.removeItem(CONSTANT.LocalStore.nextOfKin);
+            // call pfc
+            handleCallPFC(res.data?.trackingId || '')
+            // call pfa
+            handleCallPFA(res.data?.trackingId || '')
           } else {
             setStage('failed');
             ShowMessage({
@@ -128,7 +133,23 @@ export default function NONPINComponent({
 
   const numericAmount = useMemo(() => parseAmount(amount), [amount]);
   const total = useMemo(() => calculateExcessCharge(numericAmount), [numericAmount]);
-
+  const handleCallPFC = (trackingId:string)=>{ 
+    fetch(`http://api.awabah.com/v1/admin-awabah-pushtopfc`,{
+      method:"POST",
+      body:JSON.stringify({
+        trackingId: trackingId,
+      }),
+    })
+  }
+ // call pfa
+  const handleCallPFA = (trackingId:string)=>{
+      fetch(`http://api.awabah.com/v1/admin-awabah-pushtopfa`,{
+      method:"POST",
+      body:JSON.stringify({
+        trackingId: trackingId
+      }),
+    })
+  }
   const handleConfirmPayment = (e: FormEvent) => {
     e.preventDefault();
     if (numericAmount < MIN_FUNDING_AMOUNT) {

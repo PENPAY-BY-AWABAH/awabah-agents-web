@@ -1244,7 +1244,9 @@ const UploadPenCASFiles = (data:{
     portrait:File,
     signature:File,
     consentForm:File,
-    nin:string})=>{
+    nin:string,
+    phoneNumber:string
+})=>{
 return new Promise<ApiResponse>((resolve) => {
  setLoading(true);
  call({

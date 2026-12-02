@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useRef, ChangeEvent, FormEvent } from 'react';
+import React, { useState, useRef, ChangeEvent, FormEvent, useEffect } from 'react';
 import {
   Camera,
   Info,
@@ -26,6 +26,7 @@ import ConsentFormModal from '../consentForm/form';
 import StateLGAButton from '../stateLga/button';
 import StateModal from '../stateLga';
 import { SuccessComponent } from '../success';
+import { CONSTANT } from '@/app/includes/constants';
 interface AdultRegistrationProps {
   pfaList: ItemProps[];
   jobTypeList: ItemProps[];
@@ -315,6 +316,7 @@ const handleAddressChange = (e: ChangeEvent<HTMLTextAreaElement>) => {
      portrait: base64ToFile(formData.avatarBase64!,'portrait.jpg'),
      signature: formData.signatureFile!,
      nin: formData.nin!,
+     phoneNumber: formData.phoneNumber!,
     }).then((res)=>{
       if(res.status)
       {
@@ -355,9 +357,16 @@ const handleAddressChange = (e: ChangeEvent<HTMLTextAreaElement>) => {
     })
   };
 
-  // useEffect(() => {
-  //     localStorage.setItem("formDraft", JSON.stringify(formData));
-  // }, [formData]);
+  useEffect(() => {
+      const base64 = localStorage.getItem(CONSTANT.LocalStore.avatarBase64);
+      if(base64)
+      {
+        setFormData({
+          ...formData,
+          avatarBase64:base64
+        })
+      }
+  }, []);
 
   // useEffect(() => {
   //   const data = localStorage.getItem("formDraft");
@@ -829,6 +838,7 @@ const handleAddressChange = (e: ChangeEvent<HTMLTextAreaElement>) => {
             avatarBase64:base64,
             photoFile:base64ToFile(base64,"portrait.png","image/png")
           })
+          localStorage.setItem(CONSTANT.LocalStore.avatarBase64,base64)
           setShowCamera(false)
         }}
         onClose={() => {

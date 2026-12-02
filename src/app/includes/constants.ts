@@ -48,7 +48,8 @@ export const CONSTANT = {
         registrationForm:"registrationForm",
         nextOfKin:"nextOfKin",
         showPrimer:"showPrimer",
-        formDraft:"formDraft"
+        formDraft:"formDraft",
+        avatarBase64:"avatarBase64"
     },
     Event:{
         showRegisterOptions:"showRegisterOptions",

@@ -27,6 +27,7 @@ import StateLGAButton from '../stateLga/button';
 import StateModal from '../stateLga';
 import { SuccessComponent } from '../success';
 import GuardianForm from './components/gaurdian';
+import { CONSTANT } from '@/app/includes/constants';
 interface MinorRegistrationProps {
   pfaList: ItemProps[];
   jobTypeList: ItemProps[];
@@ -312,6 +313,7 @@ export default function MinorRegistration({
        portrait: formData.photoFile!,
        signature: formData.signatureFile!,
        nin: formData.nin!,
+       phoneNumber: formData.phoneNumber!,
       }).then((res)=>{
         if(res.status)
         {
@@ -352,19 +354,16 @@ export default function MinorRegistration({
       })
     };
   
-    // useEffect(() => {
-    //     localStorage.setItem("formDraft", JSON.stringify(formData));
-    // }, [formData]);
-  
-    // useEffect(() => {
-    //   const data = localStorage.getItem("formDraft");
-    //   if(data !== null)
-    //   {
-    //     const parsed = JSON.parse(data);
-    //     setFormData(parsed);
-    //   }
-    // }, []);
-  
+    useEffect(() => {
+         const base64 = localStorage.getItem(CONSTANT.LocalStore.avatarBase64);
+         if(base64)
+         {
+           setFormData({
+             ...formData,
+             avatarBase64:base64
+           })
+         }
+     }, []);
     return (
       <div className="py-5 pb-[150px]">
         {loading && <BaseLoader modal size={'sm'} color={'green'} />}
@@ -837,6 +836,7 @@ export default function MinorRegistration({
               avatarBase64: base64,
               photoFile: file
             })
+            localStorage.setItem(CONSTANT.LocalStore.avatarBase64,base64)
             setShowCamera(false)
           }}
           onClose={() => {
