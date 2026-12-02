@@ -426,7 +426,6 @@ const handleAddressChange = (e: ChangeEvent<HTMLTextAreaElement>) => {
               >
                 <Info className="w-5 h-5 stroke-[1.8]" />
               </button>
-
               <button
                 type="button"
                 onClick={() => setShowCamera(true)}
