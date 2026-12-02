@@ -365,7 +365,7 @@ export default function MinorRegistration({
          }
      }, []);
     return (
-      <div className="py-5 pb-[150px]">
+      <div className="py-5 pb-[150px] ">
         {loading && <BaseLoader modal size={'sm'} color={'green'} />}
         <div className="w-full max-w-md bg-white m-auto py-3 transition-all duration-300">
           <form onSubmit={handleSubmit} noValidate>
