@@ -7,13 +7,12 @@ import BaseButton from "@/app/components/baseButton";
 import BaseToggleBtn from "@/app/components/baseCheckBox";
 import useHttpHook from "@/app/includes/useHttpHook";
 import { BaseLoader } from "@/app/components/baseLoader";
-import { SignUpProps } from "../page";
 import moment from "moment";
 import html2canvas from "html2canvas";
 import { CONSTANT, ROUTES } from "@/app/includes/constants";
-import { toast } from "react-toastify";
 import { Base64Decode } from "@/app/includes/functions";
 import { InfoIcon } from "lucide-react";
+import { SignUpProps } from "@/app/includes/types";
 export interface BankProps {
   accountN?: string;
   firstName?: string;
@@ -147,7 +146,7 @@ export const ConsentPage = ({onClose,onSuccess,trackingId,email,userData}:{onClo
    <div className="m-auto items-center text-center ">
             <div 
             className="m-auto items-center text-center ">
-            <style>{`
+  <style>{`
     .page {
       margin: 0 auto;
       background: #ffffff;

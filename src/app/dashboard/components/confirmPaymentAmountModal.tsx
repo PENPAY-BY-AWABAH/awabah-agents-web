@@ -56,7 +56,11 @@ const total = useMemo(() => calculateExcessCharge(Number(amount || 0)), [amount]
   return (<BaseModal
     title="" 
     onClose={()=>onClose()} 
-    slideUp={slideUp} slideUpOnMobile={true} type="sm">
+    slideUp={slideUp} 
+    slideUpOnMobile={true} 
+    type="sm"
+    zIndex={50}
+    >
       <div className="px-1 py-1 md:px-2 md:py-2 ">
         <div className="text-[20px] font-semibold text-[#0f172a]">
         Confirm exact payment amount

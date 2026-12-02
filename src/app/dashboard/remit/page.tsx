@@ -138,6 +138,10 @@ const [listValidation,setListValidation] = useState<ValidationProp[]>([]);
                     {
                     return setListValidation(res.data?.list || []);
                     }
+                     if(res.data?.rsaDetail?.name)
+                    {
+                        res.data.name = res.data?.rsaDetail?.name;
+                    }
                     const  data = {
                         ...formData,
                         fullName:res.data?.rsaDetail?.name || "",
@@ -178,7 +182,11 @@ const [listValidation,setListValidation] = useState<ValidationProp[]>([]);
             setLoading(true)
             const webhook = String(window.location.href).split("?").filter((a,i)=>i == 0).join("");
             remitMicroPension({
-                ...formData,
+                amount:formData.amount!,
+                fullName:formData.fullName!,
+                phoneNumber:formData.phoneNumber!,
+                providerId:formData.providerId!,
+                rsaPin:formData.rsaPin!,
                 callback_url:webhook,
                 paymentOption:value,
                 ...formData

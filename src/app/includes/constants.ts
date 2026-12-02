@@ -47,7 +47,9 @@ export const CONSTANT = {
         historySection:"historySection",
         registrationForm:"registrationForm",
         nextOfKin:"nextOfKin",
-        showPrimer:"showPrimer"
+        showPrimer:"showPrimer",
+        formDraft:"formDraft",
+        avatarBase64:"avatarBase64"
     },
     Event:{
         showRegisterOptions:"showRegisterOptions",

@@ -8,8 +8,12 @@ import type { Face } from "@tensorflow-models/face-landmarks-detection";
 import type { BoundingBox } from "@tensorflow-models/face-landmarks-detection/dist/shared/calculators/interfaces/shape_interfaces";
 
 export const isMobile = (): boolean => {
-  return typeof navigator !== "undefined" &&
-    /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent);
+  return (
+    typeof navigator !== "undefined" &&
+    /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(
+      navigator.userAgent
+    )
+  );
 };
 
 const FACE_BOX_MARGIN = 18;
@@ -34,10 +38,10 @@ interface Box {
 type DetectedFace = Face & { probability?: number[] };
 
 export const CameraView = ({
-  onSuccess,
+  onChange,
   onClose,
 }: {
-  onSuccess: (data: string) => void;
+  onChange: (file: File, base64: string) => void;
   onClose: () => void;
 }) => {
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -53,49 +57,61 @@ export const CameraView = ({
   const modelInitRef = useRef<Promise<faceLandmarksDetection.FaceLandmarksDetector> | null>(null);
 
   const [currentFacingMode, setFacingMode] = useState<"user" | "environment">("user");
+  const [streamReady, setStreamReady] = useState<boolean>(false);
   const [captureError, setCaptureError] = useState<string>("");
   const [captureLoading, setCaptureLoading] = useState<boolean>(false);
-  const [buttonMountTick, setButtonMountTick] = useState<number>(0);
+  const [buttonShownOnce, setButtonShownOnce] = useState<boolean>(false);
   const [detectionStatus, setDetectionStatusState] = useState<FaceDetectionStatus>("idle");
   const [detectionError, setDetectionError] = useState<string>("");
   const [detectedFaces, setDetectedFacesState] = useState<DetectedFace[]>([]);
 
   const setDetectionStatus = useCallback<typeof setDetectionStatusState>((next) => {
-    const value = typeof next === "function"
-      ? (next as (prev: FaceDetectionStatus) => FaceDetectionStatus)(detectionStatusRef.current)
-      : next;
+    const value =
+      typeof next === "function"
+        ? (next as (prev: FaceDetectionStatus) => FaceDetectionStatus)(
+            detectionStatusRef.current
+          )
+        : next;
     detectionStatusRef.current = value;
     setDetectionStatusState(value);
   }, []);
+
   const setDetectedFaces = useCallback<typeof setDetectedFacesState>((next) => {
-    const value = typeof next === "function"
-      ? (next as (prev: DetectedFace[]) => DetectedFace[])(detectedFacesRef.current)
-      : next;
-    if (Array.isArray(value)) {
-      const prev = detectedFacesRef.current;
-      if (prev.length !== value.length) {
-        detectedFacesRef.current = value;
-        setDetectedFacesState(value);
-        return;
+    const value =
+      typeof next === "function"
+        ? (next as (prev: DetectedFace[]) => DetectedFace[])(detectedFacesRef.current)
+        : next;
+    if (!Array.isArray(value)) return;
+
+    const prev = detectedFacesRef.current;
+    if (prev.length !== value.length) {
+      detectedFacesRef.current = value;
+      setDetectedFacesState(value);
+      return;
+    }
+
+    let changed = false;
+    for (let i = 0; i < value.length; i += 1) {
+      const a = prev[i]?.box as BoundingBox | undefined;
+      const b = value[i]?.box as BoundingBox | undefined;
+      if (!a || !b) {
+        changed = true;
+        break;
       }
-      let changed = false;
-      for (let i = 0; i < value.length; i += 1) {
-        const a = prev[i]?.box as BoundingBox | undefined;
-        const b = value[i]?.box as BoundingBox | undefined;
-        if (!a || !b) { changed = true; break; }
-        const delta =
-          Math.abs(a.xMin - b.xMin) +
-          Math.abs(a.yMin - b.yMin) +
-          Math.abs(a.width - b.width) +
-          Math.abs(a.height - b.height);
-        if (delta > 6) { changed = true; break; }
+      const delta =
+        Math.abs(a.xMin - b.xMin) +
+        Math.abs(a.yMin - b.yMin) +
+        Math.abs(a.width - b.width) +
+        Math.abs(a.height - b.height);
+      if (delta > 6) {
+        changed = true;
+        break;
       }
-      if (changed) {
-        detectedFacesRef.current = value;
-        setDetectedFacesState(value);
-      } else {
-        detectedFacesRef.current = value;
-      }
+    }
+
+    detectedFacesRef.current = value;
+    if (changed) {
+      setDetectedFacesState(value);
     }
   }, []);
 
@@ -114,99 +130,117 @@ export const CameraView = ({
     }
   }, []);
 
-  const loadDetector = useCallback(async (): Promise<faceLandmarksDetection.FaceLandmarksDetector> => {
-    if (modelRef.current) return modelRef.current;
-    if (modelInitRef.current) return modelInitRef.current;
-    const init = (async () => {
-      setDetectionStatus("loading-model");
-      await ensureTfBackend();
-      const runtime = "tfjs" as const;
-      const detectorConfig: faceLandmarksDetection.MediaPipeFaceMeshTfjsModelConfig = {
-        runtime,
-        refineLandmarks: true,
-        maxFaces: 1,
-      };
-      const detector = await faceLandmarksDetection.createDetector(
-        faceLandmarksDetection.SupportedModels.MediaPipeFaceMesh,
-        detectorConfig
-      );
-      modelRef.current = detector;
-      setDetectionStatus("running");
-      return detector;
-    })();
-    modelInitRef.current = init;
-    try {
-      return await init;
-    } catch (err) {
-      modelInitRef.current = null;
-      throw err;
-    }
-  }, [ensureTfBackend, setDetectionStatus]);
+  const loadDetector =
+    useCallback(async (): Promise<faceLandmarksDetection.FaceLandmarksDetector> => {
+      if (modelRef.current) return modelRef.current;
+      if (modelInitRef.current) return modelInitRef.current;
+      const init = (async () => {
+        setDetectionStatus("loading-model");
+        await ensureTfBackend();
+        const detectorConfig: faceLandmarksDetection.MediaPipeFaceMeshTfjsModelConfig = {
+          runtime: "tfjs",
+          refineLandmarks: true,
+          maxFaces: 1,
+        };
+        const detector = await faceLandmarksDetection.createDetector(
+          faceLandmarksDetection.SupportedModels.MediaPipeFaceMesh,
+          detectorConfig
+        );
+        modelRef.current = detector;
+        setDetectionStatus("running");
+        return detector;
+      })();
+      modelInitRef.current = init;
+      try {
+        return await init;
+      } catch (err) {
+        modelInitRef.current = null;
+        throw err;
+      }
+    }, [ensureTfBackend, setDetectionStatus]);
 
-  const displayCamera = async (
-    videoRef: React.RefObject<HTMLVideoElement | null>,
-    facingMode: "user" | "environment" = "user"
-  ) => {
-    try {
-      const stream = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode },
-        audio: false,
-      });
-      const video = videoRef.current;
-      if (video) {
-        video.srcObject = stream;
-        try {
+  const stopCamera = useCallback(() => {
+    if (videoRef.current?.srcObject) {
+      const tracks = (videoRef.current.srcObject as MediaStream).getTracks();
+      tracks.forEach((track) => track.stop());
+      videoRef.current.srcObject = null;
+    }
+    setStreamReady(false);
+  }, []);
+
+  const displayCamera = useCallback(
+    async (facingMode: "user" | "environment" = "user") => {
+      setStreamReady(false);
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode },
+          audio: false,
+        });
+        const video = videoRef.current;
+        if (video) {
+          video.srcObject = stream;
           video.setAttribute("autoplay", "");
           video.setAttribute("playsinline", "");
           video.muted = true;
-          await video.play();
-        } catch (playErr) {
-          console.warn("video.play() blocked, relying on autoPlay attribute:", playErr);
+          try {
+            await video.play();
+          } catch (playErr) {
+            console.warn("video.play() blocked, relying on autoPlay attribute:", playErr);
+          }
+          if (video.readyState >= 2 && video.videoWidth > 0 && video.videoHeight > 0) {
+            setStreamReady(true);
+          }
         }
+      } catch (error) {
+        console.error("Error accessing camera:", error);
+        setCaptureError("Unable to access camera. Check browser permissions and try again.");
       }
-    } catch (error) {
-      console.error("Error accessing camera:", error);
-    }
-  };
+    },
+    []
+  );
 
   const flipCamera = async () => {
     const newFacingMode = currentFacingMode === "user" ? "environment" : "user";
-    if (videoRef.current?.srcObject) {
-      const tracks = (videoRef.current.srcObject as MediaStream).getTracks();
-      tracks.forEach((track) => track.stop());
-    }
+    stopCamera();
     facingModeRef.current = newFacingMode;
     setFacingMode(newFacingMode);
-    await displayCamera(videoRef, newFacingMode);
+    await displayCamera(newFacingMode);
   };
 
-  const stopCamera = () => {
-    if (videoRef.current?.srcObject) {
-      const tracks = (videoRef.current.srcObject as MediaStream).getTracks();
-      tracks.forEach((track) => track.stop());
-    }
-  };
+  const handleClose = useCallback(() => {
+    stopCamera();
+    onClose();
+  }, [onClose, stopCamera]);
 
   const drawOverlay = useCallback(
-    (video: HTMLVideoElement, overlay: HTMLCanvasElement, faces: DetectedFace[], mirrored: boolean) => {
+    (
+      video: HTMLVideoElement,
+      overlay: HTMLCanvasElement,
+      faces: DetectedFace[],
+      mirrored: boolean
+    ) => {
       const vw = video.videoWidth || 0;
       const vh = video.videoHeight || 0;
       const dw = overlay.clientWidth;
       const dh = overlay.clientHeight;
-      overlay.width = Math.max(1, Math.floor(dw * (window.devicePixelRatio || 1)));
-      overlay.height = Math.max(1, Math.floor(dh * (window.devicePixelRatio || 1)));
+      const dpr = window.devicePixelRatio || 1;
+      overlay.width = Math.max(1, Math.floor(dw * dpr));
+      overlay.height = Math.max(1, Math.floor(dh * dpr));
       const ctx = overlay.getContext("2d");
       if (!ctx) return;
+
       const scaleX = vw > 0 && dw > 0 ? overlay.width / vw : 1;
       const scaleY = vh > 0 && dh > 0 ? overlay.height / vh : 1;
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       ctx.clearRect(0, 0, overlay.width, overlay.height);
       if (!Array.isArray(faces) || faces.length === 0) return;
+
       for (const face of faces) {
         const rawBox = face.box as Box | undefined;
         if (!rawBox) continue;
         const score = face.keypoints ? (face.probability?.[0] ?? 1) : 1;
         if (score < MIN_CONFIDENCE) continue;
+
         let x = (rawBox.xMin - FACE_BOX_MARGIN) * scaleX;
         let y = (rawBox.yMin - FACE_BOX_MARGIN) * scaleY;
         let w = (rawBox.width + FACE_BOX_MARGIN * 2) * scaleX;
@@ -218,12 +252,14 @@ export const CameraView = ({
         y = Math.max(0, y);
         w = Math.min(overlay.width - x, w);
         h = Math.min(overlay.height - y, h);
+
         ctx.save();
         const gradient = ctx.createLinearGradient(x, y, x + w, y + h);
         gradient.addColorStop(0, "rgba(0, 150, 104, 0.08)");
         gradient.addColorStop(1, "rgba(0, 150, 104, 0.02)");
         ctx.fillStyle = gradient;
         ctx.fillRect(x, y, w, h);
+
         const lineWidth = Math.max(2, Math.min(4, overlay.width / 180));
         const cornerLen = Math.min(w, h) * 0.16;
         ctx.strokeStyle = "#009668";
@@ -232,27 +268,29 @@ export const CameraView = ({
         ctx.lineJoin = "round";
         ctx.shadowColor = "rgba(0, 150, 104, 0.45)";
         ctx.shadowBlur = 8;
-        const tl: [number, number] = [x, y];
-        const tr: [number, number] = [x + w, y];
-        const bl: [number, number] = [x, y + h];
-        const br: [number, number] = [x + w, y + h];
+
         ctx.beginPath();
-        ctx.moveTo(tl[0], tl[1] + cornerLen);
-        ctx.lineTo(tl[0], tl[1]);
-        ctx.lineTo(tl[0] + cornerLen, tl[1]);
-        ctx.moveTo(tr[0] - cornerLen, tr[1]);
-        ctx.lineTo(tr[0], tr[1]);
-        ctx.lineTo(tr[0], tr[1] + cornerLen);
-        ctx.moveTo(bl[0], bl[1] - cornerLen);
-        ctx.lineTo(bl[0], bl[1]);
-        ctx.lineTo(bl[0] + cornerLen, bl[1]);
-        ctx.moveTo(br[0] - cornerLen, br[1]);
-        ctx.lineTo(br[0], br[1]);
-        ctx.lineTo(br[0], br[1] - cornerLen);
+        ctx.moveTo(x, y + cornerLen);
+        ctx.lineTo(x, y);
+        ctx.lineTo(x + cornerLen, y);
+
+        ctx.moveTo(x + w - cornerLen, y);
+        ctx.lineTo(x + w, y);
+        ctx.lineTo(x + w, y + cornerLen);
+
+        ctx.moveTo(x, y + h - cornerLen);
+        ctx.lineTo(x, y + h);
+        ctx.lineTo(x + cornerLen, y + h);
+
+        ctx.moveTo(x + w - cornerLen, y + h);
+        ctx.lineTo(x + w, y + h);
+        ctx.lineTo(x + w, y + h - cornerLen);
         ctx.stroke();
         ctx.restore();
       }
-    }, []);
+    },
+    []
+  );
 
   const getSourceCanvas = useCallback((vw: number, vh: number): HTMLCanvasElement | null => {
     let canvas = sourceCanvasRef.current;
@@ -280,6 +318,7 @@ export const CameraView = ({
       if (!canvas) return null;
       const ctx = canvas.getContext("2d");
       if (!ctx) return null;
+
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       if (mirrored) {
         ctx.save();
@@ -303,7 +342,7 @@ export const CameraView = ({
     for (const f of faces) {
       const box = f.box as BoundingBox | undefined;
       if (!box) continue;
-      const score = (f as unknown as { probability?: number[] }).probability?.[0] ?? 1;
+      const score = f.probability?.[0] ?? 1;
       if (score < MIN_CONFIDENCE) continue;
       const area = box.width * box.height;
       if (area > bestArea) {
@@ -320,98 +359,104 @@ export const CameraView = ({
       const video = videoRef.current;
       const overlay = overlayCanvasRef.current;
       if (!video || !video.srcObject || !overlay) return;
+
       const mirrored = facingModeRef.current === "user";
       if (video.readyState < 2 || video.videoWidth === 0 || video.videoHeight === 0) {
         drawOverlay(video, overlay, [], mirrored);
         return;
       }
+
       const curStatus = detectionStatusRef.current;
       if (curStatus === "backend-error" || curStatus === "model-error") {
         drawOverlay(video, overlay, [], mirrored);
         return;
       }
+
       const now = performance.now();
       if (now - lastDetectAtRef.current < DETECT_INTERVAL_MS || isDetectingRef.current) {
         drawOverlay(video, overlay, detectedFacesRef.current, mirrored);
         return;
       }
+
       const frame = prepareFrameForInference(video, mirrored);
       if (!frame) {
         drawOverlay(video, overlay, [], mirrored);
         return;
       }
+
       lastDetectAtRef.current = now;
       isDetectingRef.current = true;
-      const detectorPromise = (async () => {
-        try {
-          return await loadDetector();
-        } catch (err) {
-          const message = err instanceof Error ? err.message : "Unknown error";
-          const kind: FaceDetectionStatus =
-            message.toLowerCase().includes("webgl") || message.toLowerCase().includes("backend")
-              ? "backend-error"
-              : "model-error";
-          setDetectionStatus(kind);
-          setDetectionError(message);
-          return null;
-        }
-      })();
-      detectorPromise.then((detector) => {
-        if (!detector) {
-          isDetectingRef.current = false;
-          drawOverlay(video, overlay, [], mirrored);
-          return;
-        }
-        detector
-          .estimateFaces(frame.source, { flipHorizontal: false, staticImageMode: true })
-          .then((faces) => {
-            const arr: DetectedFace[] = (Array.isArray(faces) ? faces : []) as DetectedFace[];
-            const accepted: DetectedFace[] = [];
-            for (const f of arr) {
-              const box = f.box as BoundingBox | undefined;
-              if (!box) continue;
-              const score = (f as unknown as { probability?: number[] }).probability?.[0] ?? 1;
-              if (score < MIN_CONFIDENCE) continue;
-              const xMin = Math.max(0, Math.min(frame.width - 1, Number(box.xMin) || 0));
-              const yMin = Math.max(0, Math.min(frame.height - 1, Number(box.yMin) || 0));
-              const width = Math.max(1, Math.min(frame.width - xMin, Number(box.width) || 1));
-              const height = Math.max(1, Math.min(frame.height - yMin, Number(box.height) || 1));
-              accepted.push({
-                ...f,
-                box: {
-                  xMin,
-                  yMin,
-                  width,
-                  height,
-                  xMax: Math.min(frame.width, xMin + width),
-                  yMax: Math.min(frame.height, yMin + height),
-                } as Box & { xMax: number; yMax: number },
-              });
-            }
-            setDetectedFaces(accepted);
-            drawOverlay(video, overlay, accepted, mirrored);
+
+      loadDetector()
+        .then((detector) =>
+          detector.estimateFaces(frame.source, {
+            flipHorizontal: false,
+            staticImageMode: true,
           })
-          .catch((err) => {
+        )
+        .then((faces) => {
+          const arr = (Array.isArray(faces) ? faces : []) as DetectedFace[];
+          const accepted: DetectedFace[] = [];
+          for (const f of arr) {
+            const box = f.box as BoundingBox | undefined;
+            if (!box) continue;
+            const score = f.probability?.[0] ?? 1;
+            if (score < MIN_CONFIDENCE) continue;
+            const xMin = Math.max(0, Math.min(frame.width - 1, Number(box.xMin) || 0));
+            const yMin = Math.max(0, Math.min(frame.height - 1, Number(box.yMin) || 0));
+            const width = Math.max(1, Math.min(frame.width - xMin, Number(box.width) || 1));
+            const height = Math.max(1, Math.min(frame.height - yMin, Number(box.height) || 1));
+            accepted.push({
+              ...f,
+              box: {
+                xMin,
+                yMin,
+                width,
+                height,
+                xMax: Math.min(frame.width, xMin + width),
+                yMax: Math.min(frame.height, yMin + height),
+              } as Box & { xMax: number; yMax: number },
+            });
+          }
+          setDetectedFaces(accepted);
+          drawOverlay(video, overlay, accepted, mirrored);
+        })
+        .catch((err) => {
+          const message = err instanceof Error ? err.message : "Face detection error";
+          if (detectionStatusRef.current === "loading-model") {
+            setDetectionError(message);
+            setDetectionStatus(
+              message.toLowerCase().includes("webgl") ||
+                message.toLowerCase().includes("backend")
+                ? "backend-error"
+                : "model-error"
+            );
+          } else {
             console.warn("face detection tick error:", err);
-            drawOverlay(video, overlay, detectedFacesRef.current, mirrored);
-          })
-          .finally(() => {
-            isDetectingRef.current = false;
-          });
-      });
+          }
+          drawOverlay(video, overlay, detectedFacesRef.current, mirrored);
+        })
+        .finally(() => {
+          isDetectingRef.current = false;
+        });
     };
-    if (detectRafRef.current == null) detectRafRef.current = requestAnimationFrame(raf);
+
+    if (detectRafRef.current == null) {
+      detectRafRef.current = requestAnimationFrame(raf);
+    }
   }, [drawOverlay, loadDetector, prepareFrameForInference, setDetectionStatus, setDetectedFaces]);
 
   useEffect(() => {
-    displayCamera(videoRef);
+    displayCamera(facingModeRef.current);
     let disposed = false;
+
     (async () => {
       try {
         await loadDetector();
         if (disposed) return;
         detectionLoop();
       } catch (err) {
+        if (disposed) return;
         const message = err instanceof Error ? err.message : "Model load failed";
         setDetectionError(message);
         setDetectionStatus(
@@ -419,6 +464,7 @@ export const CameraView = ({
         );
       }
     })();
+
     return () => {
       disposed = true;
       if (detectRafRef.current != null) {
@@ -429,7 +475,10 @@ export const CameraView = ({
       const detector = modelRef.current;
       modelRef.current = null;
       modelInitRef.current = null;
-      if (detector && typeof (detector as unknown as { dispose?: () => void }).dispose === "function") {
+      if (
+        detector &&
+        typeof (detector as unknown as { dispose?: () => void }).dispose === "function"
+      ) {
         try {
           (detector as unknown as { dispose: () => void }).dispose();
         } catch (err) {
@@ -437,7 +486,7 @@ export const CameraView = ({
         }
       }
     };
-  }, [loadDetector, detectionLoop, setDetectionStatus]);
+  }, [displayCamera, loadDetector, detectionLoop, setDetectionStatus, stopCamera]);
 
   const validateImageDataUrl = (dataUrl: string): Promise<string> =>
     new Promise((resolve, reject) => {
@@ -475,11 +524,16 @@ export const CameraView = ({
     };
   }, [bestFaceFromList, detectedFaces]);
 
+  const shouldShowSnapButton =
+    Boolean(bestFaceBox) ||
+    detectionStatus === "backend-error" ||
+    detectionStatus === "model-error";
+
   useEffect(() => {
-    if (bestFaceBox || detectionStatus === "backend-error" || detectionStatus === "model-error") {
-      setButtonMountTick((t) => t + 1);
+    if (shouldShowSnapButton) {
+      setButtonShownOnce(true);
     }
-  }, [bestFaceBox, detectionStatus]);
+  }, [shouldShowSnapButton]);
 
   const captureGuidance = useMemo(() => {
     if (detectionStatus === "loading-model") {
@@ -503,15 +557,7 @@ export const CameraView = ({
     return "Face detected — hold still and snap";
   }, [bestFaceBox, detectionStatus]);
 
-  const canSnap =
-    !captureLoading &&
-    Boolean(videoRef.current?.srcObject) &&
-    Boolean(
-      videoRef.current &&
-        (videoRef.current.readyState ?? 0) >= 2 &&
-        (videoRef.current.videoWidth ?? 0) > 0 &&
-        (videoRef.current.videoHeight ?? 0) > 0
-    );
+  const canSnap = !captureLoading && streamReady;
 
   const snapButtonText = useMemo(() => {
     if (captureLoading) return "Processing picture…";
@@ -523,14 +569,17 @@ export const CameraView = ({
   const handleCapture = async () => {
     setCaptureError("");
     const video = videoRef.current;
-    if (!video || !video.srcObject) {
+    if (!video || !video.srcObject || !streamReady) {
       setCaptureError("Camera stream is not available yet. Please wait a moment and try again.");
       return;
     }
     if (video.readyState < 2 || video.videoWidth === 0 || video.videoHeight === 0) {
-      setCaptureError("Camera feed is still loading. Please wait for the picture to appear then try again.");
+      setCaptureError(
+        "Camera feed is still loading. Please wait for the picture to appear then try again."
+      );
       return;
     }
+
     try {
       setCaptureLoading(true);
       const canvas = document.createElement("canvas");
@@ -540,6 +589,7 @@ export const CameraView = ({
       if (!ctx) {
         throw new Error("Canvas 2D context not available");
       }
+
       if (currentFacingMode === "user") {
         ctx.save();
         ctx.translate(canvas.width, 0);
@@ -549,13 +599,34 @@ export const CameraView = ({
       } else {
         ctx.drawImage(video, 0, 0);
       }
+
       const imageData = canvas.toDataURL("image/jpeg", 0.92);
       if (!imageData || !imageData.startsWith("data:image/jpeg;base64,")) {
         throw new Error("Captured data is not a valid JPEG");
       }
+
       const verifiedData = await validateImageDataUrl(imageData);
+      const blob = await new Promise<Blob>((resolve, reject) => {
+        canvas.toBlob(
+          (result) => {
+            if (result) {
+              resolve(result);
+            } else {
+              reject(new Error("Failed to create JPEG blob from canvas"));
+            }
+          },
+          "image/jpeg",
+          0.92
+        );
+      });
+
+      const file = new File([blob], `camera-capture-${Date.now()}.jpg`, {
+        type: "image/jpeg",
+        lastModified: Date.now(),
+      });
+
       stopCamera();
-      onSuccess(verifiedData);
+      onChange(file, verifiedData);
     } catch (err) {
       const message = err instanceof Error ? err.message : "Unknown capture error";
       setCaptureError(`Could not capture a valid picture: ${message.toLowerCase()}`);
@@ -581,14 +652,7 @@ export const CameraView = ({
   }, [bestFaceBox, detectionStatus]);
 
   return (
-    <BaseModal
-      onClose={() => {
-        stopCamera();
-        onClose();
-      }}
-      title="Take a picture"
-      slideUp={isMobile()}
-    >
+    <BaseModal onClose={handleClose} title="Take a picture" slideUp={isMobile()}>
       <style>{`
         @keyframes cameraPopIn {
           0%   { transform: translateY(14px) scale(0.92); opacity: 0; }
@@ -614,7 +678,21 @@ export const CameraView = ({
               autoPlay
               playsInline
               muted
-              className={`w-full h-full object-cover ${currentFacingMode === "user" ? "scale-x-[-1]" : ""}`}
+              onLoadedMetadata={() => {
+                const v = videoRef.current;
+                if (v && v.readyState >= 2 && v.videoWidth > 0 && v.videoHeight > 0) {
+                  setStreamReady(true);
+                }
+              }}
+              onCanPlay={() => {
+                const v = videoRef.current;
+                if (v && v.videoWidth > 0 && v.videoHeight > 0) {
+                  setStreamReady(true);
+                }
+              }}
+              className={`w-full h-full object-cover ${
+                currentFacingMode === "user" ? "scale-x-[-1]" : ""
+              }`}
             />
             <canvas
               ref={overlayCanvasRef}
@@ -622,7 +700,11 @@ export const CameraView = ({
               className="absolute inset-0 w-full h-full pointer-events-none"
             />
             <div className="pointer-events-none absolute inset-0">
-              <svg viewBox="0 0 100 100" preserveAspectRatio="none" className="w-full h-full">
+              <svg
+                viewBox="0 0 100 100"
+                preserveAspectRatio="none"
+                className="w-full h-full"
+              >
                 <defs>
                   <mask id="faceMask">
                     <rect width="100" height="100" fill="white" />
@@ -660,7 +742,7 @@ export const CameraView = ({
               {isMobile() && (
                 <button
                   type="button"
-                  onClick={() => flipCamera()}
+                  onClick={flipCamera}
                   className="flex items-center justify-center w-10 h-10 cursor-pointer rounded-full bg-white/90 text-slate-700 shadow-[0_6px_18px_-12px_rgba(15,23,42,0.5)] backdrop-blur pointer-events-auto"
                 >
                   <SwitchCamera size={18} />
@@ -670,19 +752,21 @@ export const CameraView = ({
             {!isMobile() && (
               <button
                 type="button"
-                onClick={() => flipCamera()}
+                onClick={flipCamera}
                 className="flex items-center justify-center w-[45px] h-[45px] cursor-pointer rounded-[60px] bg-white absolute bottom-[10px] right-[10px]"
               >
                 <SwitchCamera />
               </button>
             )}
           </div>
+
           <div
             role="status"
             className={`mt-5 rounded-[14px] border px-4 py-3 text-[13px] md:text-[14px] leading-6 shadow-[0_1px_2px_rgba(15,23,42,0.04)] ${guidanceColor}`}
           >
             {captureGuidance}
           </div>
+
           {captureError && (
             <div
               role="alert"
@@ -691,6 +775,7 @@ export const CameraView = ({
               {captureError}
             </div>
           )}
+
           {detectionError && detectionStatus !== "running" && (
             <div
               role="note"
@@ -699,14 +784,14 @@ export const CameraView = ({
               Face detection detail: {detectionError}
             </div>
           )}
-          {(bestFaceBox ||
-            detectionStatus === "backend-error" ||
-            detectionStatus === "model-error") && (
+
+          {shouldShowSnapButton && (
             <div
-              key={buttonMountTick}
               className="mt-5"
               style={{
-                animation: "cameraPopIn 460ms cubic-bezier(0.22, 1.4, 0.36, 1) both",
+                animation: buttonShownOnce
+                  ? undefined
+                  : "cameraPopIn 460ms cubic-bezier(0.22, 1.4, 0.36, 1) both",
                 transformOrigin: "50% 100%",
               }}
             >
@@ -716,9 +801,10 @@ export const CameraView = ({
                 disabled={!canSnap}
                 className="group relative isolate overflow-hidden p-2 cursor-pointer border text-green-800 border-green-800 rounded-[10px] flex items-center justify-center gap-2 w-full h-12 disabled:cursor-not-allowed disabled:opacity-60 transition-transform duration-200 ease-out active:scale-[0.985] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/70 focus-visible:ring-offset-2 focus-visible:ring-offset-white"
                 style={{
-                  animation: canSnap && !captureLoading && bestFaceBox
-                    ? "cameraPulseRing 2600ms cubic-bezier(0.4, 0, 0.6, 1) 1 both"
-                    : undefined,
+                  animation:
+                    canSnap && !captureLoading && bestFaceBox
+                      ? "cameraPulseRing 2600ms cubic-bezier(0.4, 0, 0.6, 1) 1 both"
+                      : undefined,
                 }}
               >
                 <span
@@ -735,12 +821,13 @@ export const CameraView = ({
                 <span className="relative z-[1] inline-flex items-center justify-center transition-transform duration-200 ease-out group-hover:-translate-y-[1px] group-active:translate-y-0">
                   <CameraIcon className="transition-transform duration-200 ease-out group-hover:scale-105 group-active:scale-95" />
                 </span>
-                <div className="relative z-[1] font-medium tracking-tight">{snapButtonText}</div>
+                <div className="relative z-[1] font-medium tracking-tight">
+                  {snapButtonText}
+                </div>
                 <span className="pointer-events-none absolute inset-x-0 bottom-0 h-px bg-gradient-to-r from-transparent via-emerald-500/70 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300" />
               </button>
             </div>
           )}
-          <span className="hidden">{Object.keys(tf).length}</span>
         </div>
       </div>
     </BaseModal>

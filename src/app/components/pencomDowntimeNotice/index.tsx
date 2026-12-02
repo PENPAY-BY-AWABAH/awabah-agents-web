@@ -1,5 +1,4 @@
 "use client";
-/* eslint-disable @next/next/no-img-element */
 import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import { CONSTANT } from "../../includes/constants";
 
@@ -122,8 +121,10 @@ export default function PencomDowntimeNotice() {
     }
     emitChange();
   }, []);
+  
 const [show,setShow] = useState<boolean>(false);
- useEffect(()=>{
+
+useEffect(()=>{
   fetch("https://prod.penpay.com.ng/v1/pencom-downtime",{}).then((res)=>res.json()).then((res)=>{
     if(res.status)
     {
@@ -131,6 +132,7 @@ const [show,setShow] = useState<boolean>(false);
     }
   })
  },[])
+
  if(!show)
  {
   return null;
