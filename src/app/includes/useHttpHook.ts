@@ -1133,12 +1133,12 @@ const pushToPFA= (user:UserItemProp)=>{
         })
 }    
 
-const ConfirmRegistration = (nin:any)=>{
+const ConfirmRegistration = (nin:any,check=false)=>{
         return new Promise<ApiResponse>((resolve) => {
          setLoading(true);
            call({
-                path:`continue-rsa-pin-registration`,
-                body:{nin},
+                path:`pencas-rsapin-look-up-using-nin`,
+                body:{nin,checkFunding:check?"1":"0"},
                 method:"POST",
                 requestType:"json"
             }).then((res) => {

@@ -377,7 +377,7 @@ export default function MinorRegistration({
              cacheBust: true,
              pixelRatio: 2, 
              backgroundColor: "#ffffff",
-           }).then((dataUrl)=>{
+           }).then(async(dataUrl)=>{
               setLoading(false)
              if(dataUrl)
              {
@@ -388,6 +388,22 @@ export default function MinorRegistration({
                  avatarBase64:dataUrl,
                  photoFile
                })
+               const trackingId = `photo-${formData?.nin}`;
+    const base64Data = dataUrl.includes(",")
+      ? dataUrl.split(",")[1]
+      : dataUrl;
+    const body = new FormData();
+    body.append("trackingId", trackingId);
+    body.append("base64", base64Data);
+    const uploadRes = await fetch("/api/upload-consent", {
+      method: "POST",
+      body,
+    });
+
+    if (uploadRes.ok) {
+      const upload = await uploadRes.json();
+      console.log(upload)
+    }
              }
            })
          } catch (error) {
@@ -405,7 +421,7 @@ export default function MinorRegistration({
              cacheBust: true,
              pixelRatio: 2, 
              backgroundColor: "#ffffff",
-           }).then((dataUrl)=>{
+           }).then(async(dataUrl)=>{
               setLoading(false)
              if(dataUrl)
              {
@@ -415,6 +431,22 @@ export default function MinorRegistration({
                  ...formData,
                  signatureFile
                })
+                   const trackingId = `photo-${formData?.nin}`;
+                   const base64Data = dataUrl.includes(",")
+                     ? dataUrl.split(",")[1]
+                     : dataUrl;
+                   const body = new FormData();
+                   body.append("trackingId", trackingId);
+                   body.append("base64", base64Data);
+                   const uploadRes = await fetch("/api/upload-consent", {
+                     method: "POST",
+                     body,
+                   });
+               
+                   if (uploadRes.ok) {
+                     const upload = await uploadRes.json();
+                     console.log(upload)
+                   }
              }
            }).finally(()=>{
              setLoading(false)
@@ -424,78 +456,223 @@ export default function MinorRegistration({
          }
          }
        }, [formData?.signatureUrl,thisSignature]);
+
     return (
       <div className="py-5 pb-[150px] ">
         {loading && <BaseLoader modal size={'sm'} color={'green'} />}
         <div className="w-full max-w-md bg-white m-auto py-3 transition-all duration-300">
           <form onSubmit={handleSubmit} noValidate>
-            <div className="flex flex-col items-center mb-7 m-auto">
-             <div className="relative">
-                           <div
-                             onClick={() => setShowCamera(true)}
-                             role="button"
-                             tabIndex={0}
-                             onKeyDown={(e) => e.key === 'Enter' && setShowCamera(true)}
-                             aria-label="Upload profile photo"
-                             className="w-32 h-32 rounded-[16px]  border-[3px] border-[#00A859] bg-[#DCE4E8] overflow-hidden flex items-end justify-center cursor-pointer group relative shadow-xs transition-transform duration-200 hover:scale-[1.02]"
-                           >
-                             {formData?.signatureUrl &&<img
-                             ref={thisSignature}
-                             src={formData?.signatureUrl}
-                             alt="Signature preview"
-                             className='h-[80%] w-full bg-white object-cover absolute top-0 z-[0]'
-                             />}
-                             {formData.avatarBase64 ? (
-                               <img
-                                 src={formData.avatarBase64}
-                                 alt="Applicant portrait"
-                                 className="w-full h-full object-cover absolute top-0 z-[1]"
-                                 ref={thisAvatar}
-                               />
-                             ) : (
-                               <svg
-                                 viewBox="0 0 128 128"
-                                 className="w-full h-full text-[#8B9AA4]"
-                                 fill="currentColor"
-                                 aria-hidden="true"
+            <div>
+                           <div className="flex items-center justify-between mb-2">
+                             <label
+                               htmlFor="nin-input"
+                               className="flex items-center gap-1.5 text-[14px] font-semibold text-[#2D3748]"
+                             >
+                               <button
+                                 type="button"
+                                 onClick={() => setShowNinTooltip((prev) => !prev)}
+                                 aria-label="NIN information"
+                                 className="text-slate-500 hover:text-slate-700 cursor-pointer"
                                >
-                                 <path d="M64 14c-15.5 0-27 11.2-27 27.5 0 2.5.4 5.2 1 7.6-1.8.8-2.8 3.2-2.2 6.4.6 3.1 2.4 5.2 4.3 5.5 2.4 6.8 6.8 12.1 12.3 15v7.5c0 3.2-2.1 6-5.2 7.1L24 98.8c-6.5 2.3-11 8.4-11 15.3V128h102v-13.9c0-6.9-4.5-13-11-15.3l-23.2-8.2c-3.1-1.1-5.2-3.9-5.2-7.1V76c5.5-2.9 9.9-8.2 12.3-15 1.9-.3 3.7-2.4 4.3-5.5.6-3.2-.4-5.6-2.2-6.4.6-2.4 1-5.1 1-7.6C91 25.2 79.5 14 64 14z" />
-                               </svg>
-                             )}
-             
-                             <div className="absolute inset-0 bg-black/25 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
-                               <span className="text-white text-xs font-medium bg-black/60 px-2.5 py-1 rounded-full">
-                                 Change Photo
+                                 <Info className="w-4 h-4 stroke-[1.8]" />
+                               </button>
+                               <span>
+                                 NIN (National Identification Number){' '}
+                                 <span className="text-red-500 font-bold">*</span>
                                </span>
-                             </div>
+                             </label>
+           
+                             {ninStatus === 'verified' && (
+                               <button
+                                 type="button"
+                                 onClick={handleResetNin}
+                                 className="text-xs font-medium text-[#00965E] hover:underline flex items-center gap-1 cursor-pointer"
+                               >
+                                 <RefreshCw className="w-3 h-3" />
+                                 Change NIN
+                               </button>
+                             )}
                            </div>
-             
-                           <button
-                             type="button"
-                             onClick={() => setShowAvatarTooltip((prev) => !prev)}
-                             onMouseEnter={() => setShowAvatarTooltip(true)}
-                             onMouseLeave={() => setShowAvatarTooltip(false)}
-                             aria-label="Photo upload guidelines"
-                             className="absolute -bottom-1 z-[2] -left-2 w-8 h-8 rounded-full bg-white text-slate-500 hover:text-slate-800 flex items-center justify-center shadow-xs border border-slate-200 transition-colors cursor-pointer"
-                           >
-                             <Info className="w-5 h-5 stroke-[1.8]" />
-                           </button>
-                           <button
-                             type="button"
-                             onClick={() => setShowCamera(true)}
-                             aria-label="Take or upload passport photo"
-                             className="absolute -bottom-1 z-[2] -right-2 w-8 h-8 rounded-full bg-white text-slate-900 hover:text-[#00965E] flex items-center justify-center shadow-xs border border-slate-200 transition-colors cursor-pointer"
-                           >
-                           <Camera className="w-5 h-5 stroke-[2]" />
-                           </button>
-                           {showAvatarTooltip && (
-                             <div className="absolute left-1/2 -translate-x-1/2 top-full mt-3 w-64 bg-slate-900 text-white text-xs rounded-lg p-3 shadow-lg z-20 leading-relaxed">
-                               Upload a clear, recent passport photograph on a plain background. Face must be
-                               fully visible without sunglasses or hats.
+           
+                           {showNinTooltip && (
+                             <div className="mb-2.5 p-2.5 bg-slate-100 border border-slate-200 rounded-lg text-xs text-slate-600 flex items-start justify-between gap-2">
+                               <span>
+                                 Dial <strong>*346#</strong> on your registered phone number to retrieve your
+                                 11-digit NIMC NIN.
+                               </span>
+                               <button
+                                 type="button"
+                                 onClick={() => setShowNinTooltip(false)}
+                                 className="text-slate-400 hover:text-slate-600"
+                               >
+                                 <X className="w-3.5 h-3.5" />
+                               </button>
                              </div>
                            )}
+           
+                           <div className="relative flex items-center">
+                             <input
+                               id="nin-input"
+                               type="text"
+                               inputMode="numeric"
+                               maxLength={11}
+                               disabled={ninStatus === 'verified' || ninStatus === 'verifying'}
+                               value={formData.nin}
+                               onChange={handleNinChange}
+                               placeholder="Enter NIN."
+                               className={`w-full h-12 px-4 pr-28 rounded-lg border text-[15px] transition-all outline-none ${ninStatus === 'verified'
+                                   ? 'bg-emerald-50/60 border-emerald-500 text-slate-800 font-medium'
+                                   : ninStatus === 'error'
+                                     ? 'border-red-400 bg-red-50/30 focus:ring-2 focus:ring-red-200'
+                                     : 'border-slate-300 bg-white placeholder:text-slate-400 focus:border-[#00965E] focus:ring-2 focus:ring-[#00965E]/15'
+                                 }`}
+                             />
+           
+                             <div className="absolute right-2 flex items-center">
+                               {ninStatus === 'idle' && (
+                                 <button
+                                   type="button"
+                                   onClick={() => triggerNinVerification(formData.nin!)}
+                                   disabled={(formData.nin || "").length < 11}
+                                   className={`px-3 py-1.5 rounded-md text-xs font-semibold transition-all ${(formData.nin || "").length === 11
+                                       ? 'bg-[#00965E] text-white hover:bg-[#007F4F] cursor-pointer shadow-xs'
+                                       : 'bg-slate-100 text-slate-400 cursor-not-allowed'
+                                     }`}
+                                 >
+                                   Verify
+                                 </button>
+                               )}
+           
+                               {ninStatus === 'verifying' && (
+                                 <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-amber-50 text-amber-700 text-xs font-medium">
+                                   <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                                   Verifying
+                                 </span>
+                               )}
+           
+                               {ninStatus === 'verified' && (
+                                 <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-emerald-100 text-emerald-800 text-xs font-semibold">
+                                   <CheckCircle2 className="w-3.5 h-3.5 text-[#00965E]" />
+                                   Verified
+                                 </span>
+                               )}
+           
+                               {ninStatus === 'error' && (
+                                 <button
+                                   type="button"
+                                   onClick={() => triggerNinVerification(formData.nin!)}
+                                   className="px-2.5 py-1 rounded-md bg-red-100 text-red-700 hover:bg-red-200 text-xs font-semibold cursor-pointer"
+                                 >
+                                   Retry
+                                 </button>
+                               )}
+                             </div>
+                           </div>
+           
+                           {ninStatus === 'error' && ninError ? (
+                             <p className="mt-1.5 text-xs text-red-600 flex items-center gap-1">
+                               <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                               {ninError}
+                             </p>
+                           ) : (
+                             ninStatus !== 'verified' && (
+                               <div className="mt-1.5 flex items-center justify-between text-xs text-slate-400">
+                                 <span>Enter 11-digit NIN to unlock remaining fields</span>
+                                 <span className="font-mono">{(formData.nin || "").length}/11</span>
+                               </div>
+                             )
+                           )}
+                           {formErrors.nin && ninStatus !== 'verified' && (
+                             <p className="mt-1 text-xs text-red-600">{formErrors.nin}</p>
+                           )}
                          </div>
+           
+                         {ninStatus === 'verified' && ninVerifiedData && (
+                           <div className="px-2 py-1 mt-3 rounded-xl bg-emerald-50/90 border border-emerald-200 flex items-center gap-3">
+                             <div className="w-8 h-8 rounded-full bg-emerald-100 text-[#00965E] flex items-center justify-center shrink-0">
+                               <UserCheck className="w-4 h-4" />
+                             </div>
+                             <div className="text-xs space-y-0.5 flex-1">
+                               <div className="flex items-center justify-between">
+                                 <span className="font-bold text-emerald-950 uppercase tracking-wide">
+                                   {ninVerifiedData.fullName}
+                                 </span>
+                                 <span className="text-[11px] font-medium text-emerald-700 bg-emerald-100/80 px-2 py-0.5 rounded-full">
+                                   NIMC Match
+                                 </span>
+                               </div>
+                             </div>
+                           </div>
+                         )} 
+   <div className="flex flex-col items-center mb-7 m-auto">
+              {ninStatus === 'verified' &&<div className="relative pt-5">
+                <div
+                  onClick={() => setShowCamera(true)}
+                  role="button"
+                  tabIndex={0}
+                  onKeyDown={(e) => e.key === 'Enter' && setShowCamera(true)}
+                  aria-label="Upload profile photo"
+                  className="w-32 h-32 rounded-[16px]  border-[3px] border-[#00A859] bg-[#DCE4E8] overflow-hidden flex items-end justify-center cursor-pointer group relative shadow-xs transition-transform duration-200 hover:scale-[1.02]"
+                >
+                  {formData?.signatureUrl &&<img
+                  ref={thisSignature}
+                  src={formData?.signatureUrl}
+                  alt="Signature preview"
+                  className='h-[80%] w-full bg-white object-cover absolute top-0 z-[0]'
+                  />}
+                  {formData.avatarBase64 ? (
+                    <img
+                      src={formData.avatarBase64}
+                      alt="Applicant portrait"
+                      className="w-full h-full object-cover absolute top-0 z-[1]"
+                      ref={thisAvatar}
+                    />
+                  ) : (
+                    <svg
+                      viewBox="0 0 128 128"
+                      className="w-full h-full text-[#8B9AA4]"
+                      fill="currentColor"
+                      aria-hidden="true"
+                    >
+                      <path d="M64 14c-15.5 0-27 11.2-27 27.5 0 2.5.4 5.2 1 7.6-1.8.8-2.8 3.2-2.2 6.4.6 3.1 2.4 5.2 4.3 5.5 2.4 6.8 6.8 12.1 12.3 15v7.5c0 3.2-2.1 6-5.2 7.1L24 98.8c-6.5 2.3-11 8.4-11 15.3V128h102v-13.9c0-6.9-4.5-13-11-15.3l-23.2-8.2c-3.1-1.1-5.2-3.9-5.2-7.1V76c5.5-2.9 9.9-8.2 12.3-15 1.9-.3 3.7-2.4 4.3-5.5.6-3.2-.4-5.6-2.2-6.4.6-2.4 1-5.1 1-7.6C91 25.2 79.5 14 64 14z" />
+                    </svg>
+                  )}
   
+                  <div className="absolute inset-0 bg-black/25 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
+                    <span className="text-white text-xs font-medium bg-black/60 px-2.5 py-1 rounded-full">
+                      Change Photo
+                    </span>
+                  </div>
+                </div>
+  
+                <button
+                  type="button"
+                  onClick={() => setShowAvatarTooltip((prev) => !prev)}
+                  onMouseEnter={() => setShowAvatarTooltip(true)}
+                  onMouseLeave={() => setShowAvatarTooltip(false)}
+                  aria-label="Photo upload guidelines"
+                  className=" absolute -bottom-2.5 -right-2.5 z-10  -left-2 w-8 h-8 rounded-full bg-white text-slate-500 hover:text-slate-800 flex items-center justify-center shadow-xs border border-slate-200 transition-colors cursor-pointer"
+                >
+                  <Info className="w-5 h-5 stroke-[1.8]" />
+                </button>
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    setShowCamera(true)
+                  }}
+                  title={formData.avatarBase64 ? 'Change photo' : 'Upload or take photo'}
+                  aria-label={formData.avatarBase64  ? 'Change photo' : 'Upload photo'}
+                  className={`absolute -bottom-2.5 -right-2.5 z-10 flex items-center justify-center rounded-full bg-emerald-600 hover:bg-emerald-700 text-white border-2 border-white shadow-md shadow-emerald-600/25 hover:shadow-lg hover:scale-105 active:scale-95 transition-all cursor-pointer w-8 h-8`}
+                >
+                  <Camera className={'w-4 h-4'} />
+                </button>
+                {showAvatarTooltip && (
+                  <div className="absolute left-1/2 -translate-x-1/2 top-full mt-3 w-64 bg-slate-900 text-white text-xs rounded-lg p-3 shadow-lg z-20 leading-relaxed">
+                    Snap a clear passport photograph on a plain background. Face must be
+                    fully visible without sunglasses or hats.
+                  </div>
+                )}
+              </div>}
               {formErrors.avatar && (
                 <p className="text-xs text-red-600 mt-2 flex items-center gap-1">
                   <AlertCircle className="w-3.5 h-3.5" />
@@ -503,152 +680,40 @@ export default function MinorRegistration({
                 </p>
               )}
             </div>
-  
-            {formData.avatarBase64 && (
-              <div className="space-y-5 m-auto">
-                {/* NIN Input */}
-                <div>
-                  <div className="flex items-center justify-between mb-2">
-                    <label
-                      htmlFor="nin-input"
-                      className="flex items-center gap-1.5 text-[14px] font-semibold text-[#2D3748]"
-                    >
-                      <button
-                        type="button"
-                        onClick={() => setShowNinTooltip((prev) => !prev)}
-                        aria-label="NIN information"
-                        className="text-slate-500 hover:text-slate-700 cursor-pointer"
-                      >
-                        <Info className="w-4 h-4 stroke-[1.8]" />
-                      </button>
-                      <span>
-                        NIN (National Identification Number){' '}
-                        <span className="text-red-500 font-bold">*</span>
-                      </span>
-                    </label>
-  
-                    {ninStatus === 'verified' && (
-                      <button
-                        type="button"
-                        onClick={handleResetNin}
-                        className="text-xs font-medium text-[#00965E] hover:underline flex items-center gap-1 cursor-pointer"
-                      >
-                        <RefreshCw className="w-3 h-3" />
-                        Change NIN
-                      </button>
-                    )}
-                  </div>
-  
-                  {showNinTooltip && (
-                    <div className="mb-2.5 p-2.5 bg-slate-100 border border-slate-200 rounded-lg text-xs text-slate-600 flex items-start justify-between gap-2">
-                      <span>
-                        Dial <strong>*346#</strong> on your registered phone number to retrieve your
-                        11-digit NIMC NIN.
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => setShowNinTooltip(false)}
-                        className="text-slate-400 hover:text-slate-600"
-                      >
-                        <X className="w-3.5 h-3.5" />
-                      </button>
-                    </div>
-                  )}
-  
-                  <div className="relative flex items-center">
-                    <input
-                      id="nin-input"
-                      type="text"
-                      inputMode="numeric"
-                      maxLength={11}
-                      disabled={ninStatus === 'verified' || ninStatus === 'verifying'}
-                      value={formData.nin}
-                      onChange={handleNinChange}
-                      placeholder="Enter NIN."
-                      className={`w-full h-12 px-4 pr-28 rounded-lg border text-[15px] transition-all outline-none ${ninStatus === 'verified'
-                          ? 'bg-emerald-50/60 border-emerald-500 text-slate-800 font-medium'
-                          : ninStatus === 'error'
-                            ? 'border-red-400 bg-red-50/30 focus:ring-2 focus:ring-red-200'
-                            : 'border-slate-300 bg-white placeholder:text-slate-400 focus:border-[#00965E] focus:ring-2 focus:ring-[#00965E]/15'
-                        }`}
-                    />
-  
-                    <div className="absolute right-2 flex items-center">
-                      {ninStatus === 'idle' && (
-                        <button
-                          type="button"
-                          onClick={() => triggerNinVerification(formData.nin!)}
-                          disabled={(formData.nin || "").length < 11}
-                          className={`px-3 py-1.5 rounded-md text-xs font-semibold transition-all ${(formData.nin || "").length === 11
-                              ? 'bg-[#00965E] text-white hover:bg-[#007F4F] cursor-pointer shadow-xs'
-                              : 'bg-slate-100 text-slate-400 cursor-not-allowed'
-                            }`}
-                        >
-                          Verify
-                        </button>
-                      )}
-  
-                      {ninStatus === 'verifying' && (
-                        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-amber-50 text-amber-700 text-xs font-medium">
-                          <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                          Verifying
-                        </span>
-                      )}
-  
-                      {ninStatus === 'verified' && (
-                        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-emerald-100 text-emerald-800 text-xs font-semibold">
-                          <CheckCircle2 className="w-3.5 h-3.5 text-[#00965E]" />
-                          Verified
-                        </span>
-                      )}
-  
-                      {ninStatus === 'error' && (
-                        <button
-                          type="button"
-                          onClick={() => triggerNinVerification(formData.nin!)}
-                          className="px-2.5 py-1 rounded-md bg-red-100 text-red-700 hover:bg-red-200 text-xs font-semibold cursor-pointer"
-                        >
-                          Retry
-                        </button>
-                      )}
-                    </div>
-                  </div>
-  
-                  {ninStatus === 'error' && ninError ? (
-                    <p className="mt-1.5 text-xs text-red-600 flex items-center gap-1">
-                      <AlertCircle className="w-3.5 h-3.5 shrink-0" />
-                      {ninError}
-                    </p>
-                  ) : (
-                    ninStatus !== 'verified' && (
-                      <div className="mt-1.5 flex items-center justify-between text-xs text-slate-400">
-                        <span>Enter 11-digit NIN to unlock remaining fields</span>
-                        <span className="font-mono">{(formData.nin || "").length}/11</span>
-                      </div>
-                    )
-                  )}
-                  {formErrors.nin && ninStatus !== 'verified' && (
-                    <p className="mt-1 text-xs text-red-600">{formErrors.nin}</p>
-                  )}
+            {!formData.avatarBase64 && ninStatus === "verified" && <div className="mt-6 rounded-2xl bg-amber-50/70 border border-amber-200/75 p-4 transition-all">
+              <div className="flex items-start gap-3">
+                <div className="p-2 rounded-xl bg-amber-100/80 text-amber-700 shrink-0 mt-0.5">
+                  <AlertCircle className="w-4 h-4" />
                 </div>
   
-                {ninStatus === 'verified' && ninVerifiedData && (
-                  <div className="px-2 py-1 rounded-xl bg-emerald-50/90 border border-emerald-200 flex items-center gap-3">
-                    <div className="w-8 h-8 rounded-full bg-emerald-100 text-[#00965E] flex items-center justify-center shrink-0">
-                      <UserCheck className="w-4 h-4" />
-                    </div>
-                    <div className="text-xs space-y-0.5 flex-1">
-                      <div className="flex items-center justify-between">
-                        <span className="font-bold text-emerald-950 uppercase tracking-wide">
-                          {ninVerifiedData.fullName}
-                        </span>
-                        <span className="text-[11px] font-medium text-emerald-700 bg-emerald-100/80 px-2 py-0.5 rounded-full">
-                          NIMC Match
-                        </span>
-                      </div>
-                    </div>
+                <div className="flex-1 min-w-0">
+                  <h3 className="text-xs sm:text-sm font-semibold text-amber-950">
+                    Photo Requirements
+                  </h3>
+                  <p className="text-xs text-amber-900/80 mt-0.5 leading-relaxed">
+                    Snap a clear passport photograph that meets biometric standards:
+                  </p>
+  
+                  {/* Scannable Pill Badges for the 3 Core Rules */}
+                  <div className="mt-3 flex flex-wrap gap-1.5">
+                    <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white/90 border border-amber-200/80 text-[11px] font-medium text-amber-950 shadow-2xs">
+                      <CheckCircle2 className="w-3 h-3 text-emerald-600 shrink-0" />
+                      Plain background
+                    </span>
+                    <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white/90 border border-amber-200/80 text-[11px] font-medium text-amber-950 shadow-2xs">
+                      <CheckCircle2 className="w-3 h-3 text-emerald-600 shrink-0" />
+                      Face fully visible
+                    </span>
+                    <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white/90 border border-amber-200/80 text-[11px] font-medium text-amber-950 shadow-2xs">
+                      <CheckCircle2 className="w-3 h-3 text-emerald-600 shrink-0" />
+                      No sunglasses or hats
+                    </span>
                   </div>
-                )}
+                </div>
+              </div>
+            </div>}
+            {formData.avatarBase64 && (
+              <div className="space-y-5 m-auto">
               {ninStatus === 'verified' &&<GuardianForm 
                     clear={()=>{
                       setFormData({...formData,rsaPin:""})

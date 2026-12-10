@@ -20,14 +20,11 @@ export default function RegisterOptions() {
     
     const handleConfirmRegistration = () => {
         setLoading(true);
-        ConfirmRegistration(String(nin).trim()).then((res) => {
-            setLoading(false);
-            if (!res.status) {
+        ConfirmRegistration(String(nin).trim(),true).then((res) => {
+            if (res.status) {
                 ShowMessage({ position: "center", ...res });
                 if (res.data?.pinNotFunded) {
-                    // base64 decode res.data.userData
-                    const userData = Base64Decode(res.data.userData);
-                    localStorage.setItem(CONSTANT.LocalStore.remit, userData);
+                    localStorage.setItem(CONSTANT.LocalStore.remit, JSON.stringify({...res.data.userData,firstTransaction:true}));
                     window.location.href = ROUTES.remit;
                 }
             } else {

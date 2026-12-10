@@ -16,7 +16,9 @@ import { BaseLoader } from "@/app/components/baseLoader";
 import { PaymentOptionsModal } from "./components/payment_option_modal";
 import BaseModal from "@/app/components/baseModal";
 import ConfirmPaymentAmountModal from "../components/confirmPaymentAmountModal";
-interface PaymentProp {
+import { Info } from "lucide-react";
+import ReturningUserRemit from "./components/returnUser";
+export interface PaymentProp {
     rsaPin?: string;
     pfaName?: string;
     amount?: string;
@@ -73,7 +75,8 @@ const Page = () => {
             providerId: "",
             amount: "",
             fullName: "",
-            isValid: false
+            isValid: false,
+            firstTransaction:false
         }
     )
     const getListOfProvider = () => {
@@ -173,6 +176,10 @@ const [listValidation,setListValidation] = useState<ValidationProp[]>([]);
     },[]);
     
     const handlePayNow = (value:string)=>{
+          if(String(formData.phoneNumber).length !== 11)
+          {
+            formData.phoneNumber = String(formData.phoneNumber).replace("+234","0")
+          }
         if(String(formData.phoneNumber).length !== 11)
           {
            return ShowMessage({status:false,message:"Phone number must be 11 digits",data:null,position:"center"})
@@ -201,8 +208,20 @@ const [listValidation,setListValidation] = useState<ValidationProp[]>([]);
                 }
             })
     }
-
-    return <div className="bg-white h-screen lg:p-4">
+    
+    return <div className="h-[100vh] w-full">
+         {formData.firstTransaction ?<ReturningUserRemit 
+        onBack={()=>{
+            navigate.back();
+        }}
+        onValidateSuccess={(amount)=>{
+            setFormData({
+                ...formData,
+                amount:String(amount).replace(/[, ]/g,'')
+            })
+            setShowPaymentOption(true)
+        }}
+        />:<div className="bg-white h-screen lg:p-4">
         <div className="mb-6">
             <button
                 onClick={() => {
@@ -223,6 +242,20 @@ const [listValidation,setListValidation] = useState<ValidationProp[]>([]);
         >
             <div className="m-auto items-center text-center  rounded-[30px] min-h-[400px] shadow lg:w-[500px] p-[16px] lg:p-[30px] pb-[180px] lg:pb-[60px]">
                 <div className="text-black text-[24px] text-center mb-5">{formData.isValid?formData.firstTransaction?"Fund Your PIN":"Review Details":"Fill in the details to pay"}</div>
+           {formData.firstTransaction &&<div className="bg-amber-50/80 border border-amber-200/80 rounded-2xl p-4 mb-7 text-left flex items-start space-x-3.5">
+              <div className="flex-shrink-0 mt-0.5">
+                <div className="w-6 h-6 rounded-full bg-amber-100 flex items-center justify-center text-amber-700">
+                  <Info className="w-4 h-4" />
+                </div>
+              </div>
+              <div className="text-xs sm:text-sm text-amber-900 leading-relaxed">
+                <p className="font-semibold text-amber-950 mb-0.5">PENCOM Activation Requirement</p>
+                <p className="text-amber-800/90">
+                  PENCOM mandates that all generated RSA PINs must be funded with at least{' '}
+                  <span className="font-bold text-amber-950">₦1,000</span> before the PIN is issued to the user.
+                </p>
+              </div>
+            </div>}
                 {!formData.firstTransaction && <BaseInput
                     required
                     disabled={formData?.blockFields}
@@ -362,6 +395,7 @@ const [listValidation,setListValidation] = useState<ValidationProp[]>([]);
                 </div>
             </div>
         </form>
+        </div>}
         {showPaymentOption &&<PaymentOptionsModal
         details={formData}
         onClose={()=>{
