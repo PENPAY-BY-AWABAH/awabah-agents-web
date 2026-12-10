@@ -1,5 +1,6 @@
 'use client';
-
+/* eslint-disable react-hooks/exhaustive-deps */
+/* eslint-disable @next/next/no-img-element */
 import React, { useState, useRef, ChangeEvent, FormEvent, useEffect } from 'react';
 import {
   Camera,
@@ -31,7 +32,7 @@ interface AdultRegistrationProps {
   pfaList: ItemProps[];
   jobTypeList: ItemProps[];
 }
-
+import { toPng } from "html-to-image";
 export default function AdultRegistration({
   pfaList,
   jobTypeList,
@@ -43,6 +44,7 @@ export default function AdultRegistration({
   const [loading, setLoading] = useState<boolean>(false);
   const [showNextOfKin, setShowNextOfKin] = useState<boolean>(false);
   const [showState, setShowState] = useState<boolean>(false);
+  const thisSignature = useRef<HTMLImageElement>(null)
   const initial = {
     nin: '',
     pfaName: '',
@@ -111,7 +113,7 @@ export default function AdultRegistration({
     VerifyNIN(ninValue).then((res) => {
       if (!res?.status) {
         setNinStatus('error');
-        setNinError('This NIN is already linked to a Retirement Savings Account (RSA) PIN. Please contact your Pension Fund Administrator (PFA) to retrieve your existing PIN.');
+        setNinError(res.message);
         ShowMessage({
           position: "center",
           ...res
@@ -121,6 +123,13 @@ export default function AdultRegistration({
       setNINVerifiedData({
         ...res.data
       });
+      const splitName = String(res.data.fullName).split(" ")
+      setFormData({
+        ...formData,
+        nin:ninValue,
+        firstName:splitName[0],
+        lastName:splitName.length !== 1?splitName[splitName.length - 1]:""
+      })
       setNinStatus('verified');
     })
       .catch(() => {
@@ -148,13 +157,13 @@ export default function AdultRegistration({
   };
 
 const MAX_FILE_SIZE = 5 * 1024 * 1024; // 5 MB
-
+const thisAvatar = useRef<HTMLImageElement>(null)
 const handleSignatureUpload = async (e: ChangeEvent<HTMLInputElement>) => {
   const input = e.target;
   const file = input.files?.[0];
   if (!file) return;
 
-  const validTypes = ['image/png', 'image/jpeg', 'image/jpg', 'application/pdf'];
+  const validTypes = ['image/png', 'image/jpeg', 'image/jpg'];
   if (!validTypes.includes(file.type)) {
     setFormErrors((prev) => ({
       ...prev,
@@ -174,7 +183,6 @@ const handleSignatureUpload = async (e: ChangeEvent<HTMLInputElement>) => {
   }
 
   setLoading(true);
-  let nextPreviewUrl: string | null = null;
 
   try {
     const base64String = await fileToBase64(file);
@@ -201,16 +209,11 @@ const handleSignatureUpload = async (e: ChangeEvent<HTMLInputElement>) => {
       throw new Error('Invalid upload response');
     }
 
-    if (file.type.startsWith('image/')) {
-      nextPreviewUrl = URL.createObjectURL(file);
-    }
-if (formData.signatureUrl?.startsWith('blob:')) {
-        URL.revokeObjectURL(formData.signatureUrl);
-      }
+  
     setFormData({
         ...formData,
         signatureFile: file,
-        signatureUrl: nextPreviewUrl!,
+        signatureUrl: base64String!,
         cloudFlareSignaturePath: upload.data.key,
     });
 
@@ -219,9 +222,6 @@ if (formData.signatureUrl?.startsWith('blob:')) {
       return rest;
     });
   } catch (error) {
-    if (nextPreviewUrl) {
-      URL.revokeObjectURL(nextPreviewUrl);
-    }
     console.error('Signature upload error:', error);
     setFormErrors((prev) => ({
       ...prev,
@@ -309,7 +309,7 @@ const handleAddressChange = (e: ChangeEvent<HTMLTextAreaElement>) => {
     setLoading(true);
     if(formData.setId)
     {
-      return setShowSuccess(true);
+      // return setShowSuccess(true);
     }
     UploadPenCASFiles({
      consentForm: formData.consentFormFile!,
@@ -327,7 +327,7 @@ const handleAddressChange = (e: ChangeEvent<HTMLTextAreaElement>) => {
       SubmitPENCASPPPForm({
         nin: formData.nin!,
         phoneNumber: formData.phoneNumber!,
-        emailAddress: formData.email || (`ppp-user-${formData.nin}@yopmail.com`),
+        // emailAddress: formData.email || (`ppp-user-${formData.nin}@yopmail.com`),
         stateCode:formData.stateCode!,
         lgaCode:formData.lgaCode!,
         address:formData.address!,
@@ -368,19 +368,67 @@ const handleAddressChange = (e: ChangeEvent<HTMLTextAreaElement>) => {
       }
   }, []);
 
-  // useEffect(() => {
-  //   const data = localStorage.getItem("formDraft");
-  //   if(data !== null)
-  //   {
-  //     const parsed = JSON.parse(data);
-  //     setFormData(parsed);
-  //   }
-  // }, []);
+  useEffect(() => {
+    if(thisAvatar.current)
+    {
+    try {
+      setLoading(true)
+      toPng(thisAvatar.current, {
+        cacheBust: true,
+        pixelRatio: 2, 
+        backgroundColor: "#ffffff",
+      }).then((dataUrl)=>{
+         setLoading(false)
+        if(dataUrl)
+        {
+         const photoFile = base64ToFile(dataUrl,"portrait.png","image/png");
+         console.log(photoFile);
+         setFormData({
+            ...formData,
+            avatarBase64:dataUrl,
+            photoFile
+          })
+        }
+      })
+    } catch (error) {
+      console.error("Failed to export image:", error);
+    }
+    }
+  }, [formData.avatarBase64,thisAvatar]);
 
+    useEffect(() => {
+    if(thisSignature.current)
+    {
+    try {
+      setLoading(true)
+      toPng(thisSignature.current, {
+        cacheBust: true,
+        pixelRatio: 2, 
+        backgroundColor: "#ffffff",
+      }).then((dataUrl)=>{
+         setLoading(false)
+        if(dataUrl)
+        {
+          console.log(dataUrl);
+         const signatureFile = base64ToFile(dataUrl,"signature.png","image/png");
+         setFormData({
+            ...formData,
+            signatureFile
+          })
+        }
+      }).finally(()=>{
+        setLoading(false)
+      })
+    } catch (error) {
+      console.error("Failed to export image:", error);
+    }
+    }
+  }, [formData?.signatureUrl,thisSignature]);
   return (
-    <div className="py-5 pb-[150px]">
+    <div className="py-5 pb-[150px] relative">
+      
       {loading && <BaseLoader modal size={'sm'} color={'green'} />}
-      <div className="w-full max-w-md bg-white m-auto py-3 transition-all duration-300">
+      <div className="w-full max-w-md bg-white m-auto py-3 transition-all duration-300 z-[2] min-h-[100vh]">
         <form onSubmit={handleSubmit} noValidate>
           <div className="flex flex-col items-center mb-7 m-auto">
             <div className="relative">
@@ -390,13 +438,20 @@ const handleAddressChange = (e: ChangeEvent<HTMLTextAreaElement>) => {
                 tabIndex={0}
                 onKeyDown={(e) => e.key === 'Enter' && setShowCamera(true)}
                 aria-label="Upload profile photo"
-                className="w-32 h-32 rounded-full border-[3px] border-[#00A859] bg-[#DCE4E8] overflow-hidden flex items-end justify-center cursor-pointer group relative shadow-xs transition-transform duration-200 hover:scale-[1.02]"
+                className="w-32 h-32 rounded-[16px]  border-[3px] border-[#00A859] bg-[#DCE4E8] overflow-hidden flex items-end justify-center cursor-pointer group relative shadow-xs transition-transform duration-200 hover:scale-[1.02]"
               >
+                {formData?.signatureUrl &&<img
+                ref={thisSignature}
+                src={formData?.signatureUrl}
+                alt="Signature preview"
+                className='h-[80%] w-full bg-white object-cover absolute top-0 z-[0]'
+                />}
                 {formData.avatarBase64 ? (
                   <img
                     src={formData.avatarBase64}
                     alt="Applicant portrait"
-                    className="w-full h-full object-cover"
+                    className="w-full h-full object-cover absolute top-0 z-[1]"
+                    ref={thisAvatar}
                   />
                 ) : (
                   <svg
@@ -422,7 +477,7 @@ const handleAddressChange = (e: ChangeEvent<HTMLTextAreaElement>) => {
                 onMouseEnter={() => setShowAvatarTooltip(true)}
                 onMouseLeave={() => setShowAvatarTooltip(false)}
                 aria-label="Photo upload guidelines"
-                className="absolute -bottom-1 -left-2 w-8 h-8 rounded-full bg-white text-slate-500 hover:text-slate-800 flex items-center justify-center shadow-xs border border-slate-200 transition-colors cursor-pointer"
+                className="absolute -bottom-1 z-[2] -left-2 w-8 h-8 rounded-full bg-white text-slate-500 hover:text-slate-800 flex items-center justify-center shadow-xs border border-slate-200 transition-colors cursor-pointer"
               >
                 <Info className="w-5 h-5 stroke-[1.8]" />
               </button>
@@ -430,11 +485,10 @@ const handleAddressChange = (e: ChangeEvent<HTMLTextAreaElement>) => {
                 type="button"
                 onClick={() => setShowCamera(true)}
                 aria-label="Take or upload passport photo"
-                className="absolute -bottom-1 -right-2 w-8 h-8 rounded-full bg-white text-slate-900 hover:text-[#00965E] flex items-center justify-center shadow-xs border border-slate-200 transition-colors cursor-pointer"
+                className="absolute -bottom-1 z-[2] -right-2 w-8 h-8 rounded-full bg-white text-slate-900 hover:text-[#00965E] flex items-center justify-center shadow-xs border border-slate-200 transition-colors cursor-pointer"
               >
-                <Camera className="w-5 h-5 stroke-[2]" />
+              <Camera className="w-5 h-5 stroke-[2]" />
               </button>
-
               {showAvatarTooltip && (
                 <div className="absolute left-1/2 -translate-x-1/2 top-full mt-3 w-64 bg-slate-900 text-white text-xs rounded-lg p-3 shadow-lg z-20 leading-relaxed">
                   Upload a clear, recent passport photograph on a plain background. Face must be
@@ -809,7 +863,7 @@ const handleAddressChange = (e: ChangeEvent<HTMLTextAreaElement>) => {
                     formData={formData}
                     openModal={() => setShowNextOfKin(true)}
                   />}
-                  {formData?.signatureUrl && <ConsentFormButton
+                  {formData?.signatureUrl && String(formData.phoneNumber).length >= 11 && <ConsentFormButton
                     error={formErrors.consentForm}
                     formData={formData}
                     onOpenForm={()=>{
@@ -857,8 +911,12 @@ const handleAddressChange = (e: ChangeEvent<HTMLTextAreaElement>) => {
       onClose={()=>{
         setConsentModal(false)
       }}
-      onSave={(data,file)=>{
-        setFormData({ ...formData, consentFormBase64:data,consentFormFile:file })
+      onSave={(data,base64,file)=>{
+        setFormData({ ...formData, 
+          consentFormBase64:data,
+          consentFormFile:file 
+        })
+        console.log(base64);
         setConsentModal(false)
       }}
       />}

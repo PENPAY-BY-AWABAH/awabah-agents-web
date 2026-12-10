@@ -1,3 +1,5 @@
+"use client"
+/* eslint-disable  react-hooks/exhaustive-deps */
 import { FormEvent, Suspense, useCallback, useEffect, useState } from "react";
 import BaseModal from "../components/baseModal";
 import { useSearchParams } from "next/navigation";
@@ -58,7 +60,6 @@ const PensionOgaCreatePassword = () => {
         handleOTP(accesstoken);
     };
 
-    // ✅ setState only runs inside the interval callback (async), never in the effect body
     useEffect(() => {
         const intv = setInterval(() => {
             setCounter((count) => {

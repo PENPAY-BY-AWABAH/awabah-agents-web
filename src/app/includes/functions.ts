@@ -3,7 +3,6 @@ import { useState } from "react";
 import { toast } from "react-toastify";
 import { CONSTANT, ErrorMap, ROUTES } from "./constants";
 import { useRouter } from "next/navigation";
-import { jsPDF } from "jspdf";
 interface ApiResponse {
     status:boolean;
     message:string;
@@ -419,26 +418,7 @@ export function base64ToFile(
 }
 
 
-export const htmlElementToPdfFile = async (
-  element: HTMLElement,
-  filename = "consentform.pdf"
-): Promise<File> => {
-  const pdf = new jsPDF({
-    orientation: "portrait",
-    unit: "pt",
-    format: "a4",
-  });
 
-  await pdf.html(element, {
-    margin: [24, 24, 24, 24],
-    autoPaging: "text",
-    width: 547, 
-    windowWidth: element.scrollWidth,
-  });
-
-  const pdfBlob = pdf.output("blob");
-  return new File([pdfBlob], filename, { type: "application/pdf" });
-};
 
 export function isValidRsaPin(pin:string) {
   if (typeof pin !== "string") {
@@ -448,6 +428,26 @@ export function isValidRsaPin(pin:string) {
   const pattern = /^PEN\d{12}$/;
   return pattern.test(normalized);
 }
+
+export const htmlToPdfBlob = async (source:HTMLDivElement, options = {}) => {
+  const opt:any = {
+    margin: 1,
+    image: { type: 'jpeg', quality: 0.98 },
+    html2canvas: { scale: 2, useCORS: true },
+    jsPDF: { unit: 'in', format: 'a4', orientation: 'portrait' },
+    ...options,
+  };
+
+  // html2pdf.js is browser-only (references `self`, `window`, `document` at load).
+  // Import it lazily so SSR/prerender never evaluates it.
+  const html2pdfModule = (await import("html2pdf.js")).default;
+  const html2pdf = typeof html2pdfModule === "function"
+    ? html2pdfModule
+    : (html2pdfModule as any).default;
+
+  const blob = await html2pdf().set(opt).from(source).outputPdf('blob');
+  return blob;
+};
 export const reduceImageSize = (base64String: string, quality: number = 0.7, maxWidth: number = 1000, maxHeight: number = 1000): Promise<string> => {
     return new Promise((resolve) => {
         const img = new Image();

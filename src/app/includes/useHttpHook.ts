@@ -1191,12 +1191,12 @@ const handleCreateOgaPassword  = (data:{
         })
     }
     
-const VerifyNIN  = (nin:string)=>{
+const VerifyNIN  = (nin:string,isMinor = false)=>{
         return new Promise<ApiResponse>((resolve) => {
          setLoading(true);
            call({
                 path:`pencas-nin-look-up`,
-                body:{nin},
+                body:{nin,userType:isMinor?"MINOR":"ADULT"},
                 method:"POST",
                 requestType:"json"
             }).then((res) => {
@@ -1221,6 +1221,20 @@ const VerifyBVN = (bvn:string,nin:string)=>{
         })
     }
 
+const VerifyRSAPIN = (rsaPin:string)=>{
+        return new Promise<ApiResponse>((resolve) => {
+         setLoading(true);
+           call({
+                path:`pencas-rsapin-look-up-for-guardian`,
+                body:{rsaPin},
+                method:"POST",
+                requestType:"json"
+            }).then((res) => {
+                setLoading(false);
+                resolve(res);
+            })
+        })
+    }
 const handlePencasNextOfKin = (data:any)=>{
     return new Promise<ApiResponse>((resolve) => {
          setLoading(true);
@@ -1365,7 +1379,8 @@ const HandleGenerateRSAPIN  =  ({type,setId,nin}:{nin:string;setId:string;type:"
         handlePencasNextOfKin,
         UploadPenCASFiles,
         SubmitPENCASPPPForm,
-        HandleGenerateRSAPIN
+        HandleGenerateRSAPIN,
+        VerifyRSAPIN
     }
 }
 export default useHttpHook;

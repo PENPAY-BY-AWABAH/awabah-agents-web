@@ -362,10 +362,8 @@ export const ConsentPage = ({onClose,onSuccess,trackingId,email,userData}:{onClo
     </div>
   </div>
     </div>
-   
-                        <div
-                        className="w-full pb-[16px] text-left">
-                            <div className="items-left mb-4 flex gap-2 items-center mt-0">
+   <div className="w-full pb-[16px] text-left">
+    <div className="items-left mb-2 flex gap-2 items-center mt-0">
                             <BaseToggleBtn
                             onChange={()=>setAgree(!agree)}
                             value={agree}
@@ -374,7 +372,7 @@ export const ConsentPage = ({onClose,onSuccess,trackingId,email,userData}:{onClo
                              <div className="text-gray-500 text-[14px] mt-0">
                             I agree to the terms and conditions
                         </div>
-                            </div>
+    </div>
     <div className="rounded-md bg-red-50 p-4 mb-4">
     <div className="flex text-red-600 text-[12px] ms-3 gap-2">
       <InfoIcon className="text-red-600 " size={15}/>

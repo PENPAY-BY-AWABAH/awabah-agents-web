@@ -1,4 +1,5 @@
 "use client";
+/* eslint-disable @next/next/no-img-element */
 
 import BaseModal from "@/app/components/baseModal";
 import { CheckSquare, ShieldCheck, Square } from "lucide-react";
@@ -7,12 +8,12 @@ import html2canvas from "html2canvas";
 import moment from "moment";
 import { BaseLoader } from "@/app/components/baseLoader";
 import { SignUpProps } from "@/app/includes/types";
-import { htmlElementToPdfFile } from "@/app/includes/functions";
+import { htmlToPdfBlob } from "@/app/includes/functions";
 
 interface ConsentFormProps {
   formData: SignUpProps;
   onClose: () => void;
-  onSave: (path: string, file: File) => void;
+  onSave: (path: string,base64:string, file: File) => void;
 }
 
 const R2_PUBLIC_BASE_URL =
@@ -44,7 +45,7 @@ export default function ConsentFormModal({
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const divRef = useRef<HTMLDivElement>(null);
 
-  const captureConsent = async (): Promise<{ key: string; file: File } | null> => {
+  const captureConsent = async (): Promise<{ key: string;base64:string, file: File } | null> => {
     if (!divRef.current) return null;
 
     const canvas = await html2canvas(divRef.current, {
@@ -79,10 +80,11 @@ export default function ConsentFormModal({
     if (!upload?.status || !upload?.data?.key) {
       return null;
     }
-    const pdfFile = await htmlElementToPdfFile(divRef.current);
+    const pdfFile = await htmlToPdfBlob(divRef.current,{});
     return {
       key: String(upload.data.key),
-      file:pdfFile
+      file:pdfFile,
+      base64:base64Data
     };
   };
 
@@ -100,7 +102,7 @@ export default function ConsentFormModal({
 
       const cleanKey = result.key.replace(/^\/+/, "");
       const fullUrl = `${R2_PUBLIC_BASE_URL}/${cleanKey}`;
-      onSave(fullUrl, result.file);
+      onSave(fullUrl,result.base64, result.file);
     } catch {
       setErrorMsg("An error occurred while saving your consent form.");
     } finally {
@@ -113,7 +115,7 @@ export default function ConsentFormModal({
       slideUp
       slideUpOnMobile
       onClose={onClose}
-      bodyClass="h-[92vh] top-[10px] rounded-[16px] overflow-hidden flex flex-col"
+      bodyClass="top-[10px] rounded-[16px] flex flex-col p-0"
       title={
         <div className="flex items-center justify-between w-full">
           <div className="flex items-center gap-2.5">
@@ -143,12 +145,11 @@ export default function ConsentFormModal({
             background: #ffffff;
             padding:0px;
           }
-
           .header {
             text-align: center;
-            margin-bottom: 36px;
+            margin-bottom: 30px;
             border-bottom: 2px solid #003366;
-            padding-bottom: 24px;
+            padding-bottom: 20px;
           }
 
           .header .org {
@@ -219,9 +220,9 @@ export default function ConsentFormModal({
           }
 
           .signature-section {
-            margin-top: 36px;
+            margin-top: 30px;
             border-top: 2px solid #003366;
-            padding-top: 24px;
+            padding-top: 20px;
           }
 
           .signature-section .section-title {
@@ -241,7 +242,7 @@ export default function ConsentFormModal({
             font-weight: bold;
             color: #333;
             white-space: nowrap;
-            min-width: 140px;
+            min-width: 180px;
           }
 
           .field .line {
@@ -407,7 +408,7 @@ export default function ConsentFormModal({
         </div>
 
         {/* Interactive acknowledgement */}
-        <div className="px-5 pb-5">
+        <div className="px-0 pb-5">
           <button
             type="button"
             onClick={() => setAccepted((prev) => !prev)}

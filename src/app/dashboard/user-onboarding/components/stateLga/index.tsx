@@ -51,7 +51,7 @@ const StateModal = ({ onClose, save, formData }: StateModalProps) => {
     return () => {
       active = false;
     };
-  }, [formData.stateCode, formData.stateName, GetListOfStates]);
+  }, []);
 
   const handleStateChange = (title: string, code?: string) => {
     const selectedState = listOfStates.find(
@@ -97,7 +97,7 @@ const StateModal = ({ onClose, save, formData }: StateModalProps) => {
       slideUp={true}
       slideUpOnMobile={true}
       type="sm"
-      bodyClass="top-[23%] h-[350px]"
+      bodyClass="top-[23%] "
       title={
         <div className="flex items-center gap-2.5">
           <div className="w-8 h-8 rounded-full bg-emerald-100 text-[#00965E] flex items-center justify-center">

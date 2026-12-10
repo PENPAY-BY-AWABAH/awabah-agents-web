@@ -72,18 +72,6 @@ const MALE_RELATIONSHIPS = new Set([
   "UNCLE",
 ]);
 
-function getInitialFormData(formData: SignUpProps): SignUpProps {
-  try {
-    const saved = localStorage.getItem(CONSTANT.LocalStore.nextOfKin);
-    if (saved) {
-      const parsed = JSON.parse(saved) as Partial<SignUpProps>;
-      return { ...formData, ...parsed };
-    }
-  } catch {
-    // Ignore malformed localStorage entries
-  }
-  return formData;
-}
 
 function inferGenderFromRelationship(
   relationship: string,
@@ -170,7 +158,7 @@ const NextOfKinForm = ({ formData, onClose, onSave }: NextOfKinFormProp) => {
       slideUp
       slideUpOnMobile
       onClose={onClose}
-      bodyClass="h-[92vh] top-[10px] rounded-[16px] overflow-hidden flex flex-col"
+      bodyClass="top-[10px] rounded-[16px] overflow-hidden flex flex-col"
       title={
         <div className="flex items-start justify-between w-full">
           <div className="flex items-start gap-2.5">

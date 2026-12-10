@@ -1,4 +1,5 @@
 "use client";
+/* eslint-disable @next/next/no-img-element */
 
 import BaseButton from "@/app/components/baseButton";
 import BaseModal from "@/app/components/baseModal";
@@ -99,7 +100,7 @@ export const PaymentGatewayModal = ({ onClose, onContinue }: PaymentGatewayModal
                         <div className="flex w-10 shrink-0 items-center justify-center">
                             {typeof option.icon === "string" ? (
                                 <img
-                                    alt=""
+                                    alt="Payment option"
                                     src={option.icon}
                                     className="h-5 w-5 bg-[#ddd]"
                                 />

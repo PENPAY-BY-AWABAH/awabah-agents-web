@@ -1,5 +1,6 @@
 'use client';
-
+/* eslint-disable react-hooks/exhaustive-deps */
+/* eslint-disable @next/next/no-img-element */
 import React, { useState, useRef, ChangeEvent, FormEvent, useEffect } from 'react';
 import {
   Camera,
@@ -17,7 +18,7 @@ import useHttpHook from '@/app/includes/useHttpHook';
 import BaseSelect from '@/app/components/baseSelect';
 import { ItemProps,SignUpProps } from '@/app/includes/types';
 import { CameraView } from '../cameraView';
-import { fileToBase64, isValidNigerianMobile } from '@/app/includes/functions';
+import { base64ToFile, fileToBase64, isValidNigerianMobile } from '@/app/includes/functions';
 import { BaseLoader } from '@/app/components/baseLoader';
 import ConsentFormButton from '../consentForm';
 import NextOfKinButton from '../nextOfButtonKin';
@@ -28,6 +29,7 @@ import StateModal from '../stateLga';
 import { SuccessComponent } from '../success';
 import GuardianForm from './components/gaurdian';
 import { CONSTANT } from '@/app/includes/constants';
+import { toPng } from 'html-to-image';
 interface MinorRegistrationProps {
   pfaList: ItemProps[];
   jobTypeList: ItemProps[];
@@ -109,10 +111,10 @@ export default function MinorRegistration({
       setNinStatus('verifying');
       setNinError(null);
   
-      VerifyNIN(ninValue).then((res) => {
+      VerifyNIN(ninValue,true).then((res) => {
         if (!res?.status) {
           setNinStatus('error');
-          setNinError('This NIN is already linked to a Retirement Savings Account (RSA) PIN. Please contact your Pension Fund Administrator (PFA) to retrieve your existing PIN.');
+          setNinError(res.message);
           ShowMessage({
             position: "center",
             ...res
@@ -155,7 +157,7 @@ export default function MinorRegistration({
     const file = input.files?.[0];
     if (!file) return;
   
-    const validTypes = ['image/png', 'image/jpeg', 'image/jpg', 'application/pdf'];
+    const validTypes = ['image/png', 'image/jpeg', 'image/jpg'];
     if (!validTypes.includes(file.type)) {
       setFormErrors((prev) => ({
         ...prev,
@@ -296,7 +298,8 @@ export default function MinorRegistration({
       setFormErrors(errors);
       return Object.keys(errors).length === 0;
     };
-  
+  const thisAvatar = useRef<HTMLImageElement>(null)
+  const thisSignature = useRef<HTMLImageElement>(null)
     const handleSubmit = async(e: FormEvent) => {
       e.preventDefault();
       console.log(formData)
@@ -364,72 +367,134 @@ export default function MinorRegistration({
            })
          }
      }, []);
+     
+      useEffect(() => {
+         if(thisAvatar.current)
+         {
+         try {
+           setLoading(true)
+           toPng(thisAvatar.current, {
+             cacheBust: true,
+             pixelRatio: 2, 
+             backgroundColor: "#ffffff",
+           }).then((dataUrl)=>{
+              setLoading(false)
+             if(dataUrl)
+             {
+              const photoFile = base64ToFile(dataUrl,"portrait.png","image/png");
+              console.log(photoFile);
+              setFormData({
+                 ...formData,
+                 avatarBase64:dataUrl,
+                 photoFile
+               })
+             }
+           })
+         } catch (error) {
+           console.error("Failed to export image:", error);
+         }
+         }
+       }, [formData.avatarBase64,thisAvatar]);
+     
+         useEffect(() => {
+         if(thisSignature.current)
+         {
+         try {
+           setLoading(true)
+           toPng(thisSignature.current, {
+             cacheBust: true,
+             pixelRatio: 2, 
+             backgroundColor: "#ffffff",
+           }).then((dataUrl)=>{
+              setLoading(false)
+             if(dataUrl)
+             {
+               console.log(dataUrl);
+              const signatureFile = base64ToFile(dataUrl,"signature.png","image/png");
+              setFormData({
+                 ...formData,
+                 signatureFile
+               })
+             }
+           }).finally(()=>{
+             setLoading(false)
+           })
+         } catch (error) {
+           console.error("Failed to export image:", error);
+         }
+         }
+       }, [formData?.signatureUrl,thisSignature]);
     return (
       <div className="py-5 pb-[150px] ">
         {loading && <BaseLoader modal size={'sm'} color={'green'} />}
         <div className="w-full max-w-md bg-white m-auto py-3 transition-all duration-300">
           <form onSubmit={handleSubmit} noValidate>
             <div className="flex flex-col items-center mb-7 m-auto">
-              <div className="relative">
-                <div
-                  onClick={() => setShowCamera(true)}
-                  role="button"
-                  tabIndex={0}
-                  onKeyDown={(e) => e.key === 'Enter' && setShowCamera(true)}
-                  aria-label="Upload profile photo"
-                  className="w-32 h-32 rounded-full border-[3px] border-[#00A859] bg-[#DCE4E8] overflow-hidden flex items-end justify-center cursor-pointer group relative shadow-xs transition-transform duration-200 hover:scale-[1.02]"
-                >
-                  {formData.avatarBase64 ? (
-                    <img
-                      src={formData.avatarBase64}
-                      alt="Applicant portrait"
-                      className="w-full h-full object-cover"
-                    />
-                  ) : (
-                    <svg
-                      viewBox="0 0 128 128"
-                      className="w-full h-full text-[#8B9AA4]"
-                      fill="currentColor"
-                      aria-hidden="true"
-                    >
-                      <path d="M64 14c-15.5 0-27 11.2-27 27.5 0 2.5.4 5.2 1 7.6-1.8.8-2.8 3.2-2.2 6.4.6 3.1 2.4 5.2 4.3 5.5 2.4 6.8 6.8 12.1 12.3 15v7.5c0 3.2-2.1 6-5.2 7.1L24 98.8c-6.5 2.3-11 8.4-11 15.3V128h102v-13.9c0-6.9-4.5-13-11-15.3l-23.2-8.2c-3.1-1.1-5.2-3.9-5.2-7.1V76c5.5-2.9 9.9-8.2 12.3-15 1.9-.3 3.7-2.4 4.3-5.5.6-3.2-.4-5.6-2.2-6.4.6-2.4 1-5.1 1-7.6C91 25.2 79.5 14 64 14z" />
-                    </svg>
-                  )}
-  
-                  <div className="absolute inset-0 bg-black/25 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
-                    <span className="text-white text-xs font-medium bg-black/60 px-2.5 py-1 rounded-full">
-                      Change Photo
-                    </span>
-                  </div>
-                </div>
-  
-                <button
-                  type="button"
-                  onClick={() => setShowAvatarTooltip((prev) => !prev)}
-                  onMouseEnter={() => setShowAvatarTooltip(true)}
-                  onMouseLeave={() => setShowAvatarTooltip(false)}
-                  aria-label="Photo upload guidelines"
-                  className="absolute -bottom-1 -left-2 w-8 h-8 rounded-full bg-white text-slate-500 hover:text-slate-800 flex items-center justify-center shadow-xs border border-slate-200 transition-colors cursor-pointer"
-                >
-                  <Info className="w-5 h-5 stroke-[1.8]" />
-                </button>
-  
-                <button
-                  type="button"
-                  onClick={() => setShowCamera(true)}
-                  aria-label="Take or upload passport photo"
-                  className="absolute -bottom-1 -right-2 w-8 h-8 rounded-full bg-white text-slate-900 hover:text-[#00965E] flex items-center justify-center shadow-xs border border-slate-200 transition-colors cursor-pointer"
-                >
-                  <Camera className="w-5 h-5 stroke-[2]" />
-                </button>
-  
-                {showAvatarTooltip && (
-                  <div className="absolute left-1/2 -translate-x-1/2 top-full mt-3 w-64 bg-slate-900 text-white text-xs rounded-lg p-3 shadow-lg z-20 leading-relaxed">
-                    Upload a clear, recent passport photograph on a plain background. Face must be
-                    fully visible without sunglasses or hats.
-                  </div>
-                )}
-              </div>
+             <div className="relative">
+                           <div
+                             onClick={() => setShowCamera(true)}
+                             role="button"
+                             tabIndex={0}
+                             onKeyDown={(e) => e.key === 'Enter' && setShowCamera(true)}
+                             aria-label="Upload profile photo"
+                             className="w-32 h-32 rounded-[16px]  border-[3px] border-[#00A859] bg-[#DCE4E8] overflow-hidden flex items-end justify-center cursor-pointer group relative shadow-xs transition-transform duration-200 hover:scale-[1.02]"
+                           >
+                             {formData?.signatureUrl &&<img
+                             ref={thisSignature}
+                             src={formData?.signatureUrl}
+                             alt="Signature preview"
+                             className='h-[80%] w-full bg-white object-cover absolute top-0 z-[0]'
+                             />}
+                             {formData.avatarBase64 ? (
+                               <img
+                                 src={formData.avatarBase64}
+                                 alt="Applicant portrait"
+                                 className="w-full h-full object-cover absolute top-0 z-[1]"
+                                 ref={thisAvatar}
+                               />
+                             ) : (
+                               <svg
+                                 viewBox="0 0 128 128"
+                                 className="w-full h-full text-[#8B9AA4]"
+                                 fill="currentColor"
+                                 aria-hidden="true"
+                               >
+                                 <path d="M64 14c-15.5 0-27 11.2-27 27.5 0 2.5.4 5.2 1 7.6-1.8.8-2.8 3.2-2.2 6.4.6 3.1 2.4 5.2 4.3 5.5 2.4 6.8 6.8 12.1 12.3 15v7.5c0 3.2-2.1 6-5.2 7.1L24 98.8c-6.5 2.3-11 8.4-11 15.3V128h102v-13.9c0-6.9-4.5-13-11-15.3l-23.2-8.2c-3.1-1.1-5.2-3.9-5.2-7.1V76c5.5-2.9 9.9-8.2 12.3-15 1.9-.3 3.7-2.4 4.3-5.5.6-3.2-.4-5.6-2.2-6.4.6-2.4 1-5.1 1-7.6C91 25.2 79.5 14 64 14z" />
+                               </svg>
+                             )}
+             
+                             <div className="absolute inset-0 bg-black/25 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
+                               <span className="text-white text-xs font-medium bg-black/60 px-2.5 py-1 rounded-full">
+                                 Change Photo
+                               </span>
+                             </div>
+                           </div>
+             
+                           <button
+                             type="button"
+                             onClick={() => setShowAvatarTooltip((prev) => !prev)}
+                             onMouseEnter={() => setShowAvatarTooltip(true)}
+                             onMouseLeave={() => setShowAvatarTooltip(false)}
+                             aria-label="Photo upload guidelines"
+                             className="absolute -bottom-1 z-[2] -left-2 w-8 h-8 rounded-full bg-white text-slate-500 hover:text-slate-800 flex items-center justify-center shadow-xs border border-slate-200 transition-colors cursor-pointer"
+                           >
+                             <Info className="w-5 h-5 stroke-[1.8]" />
+                           </button>
+                           <button
+                             type="button"
+                             onClick={() => setShowCamera(true)}
+                             aria-label="Take or upload passport photo"
+                             className="absolute -bottom-1 z-[2] -right-2 w-8 h-8 rounded-full bg-white text-slate-900 hover:text-[#00965E] flex items-center justify-center shadow-xs border border-slate-200 transition-colors cursor-pointer"
+                           >
+                           <Camera className="w-5 h-5 stroke-[2]" />
+                           </button>
+                           {showAvatarTooltip && (
+                             <div className="absolute left-1/2 -translate-x-1/2 top-full mt-3 w-64 bg-slate-900 text-white text-xs rounded-lg p-3 shadow-lg z-20 leading-relaxed">
+                               Upload a clear, recent passport photograph on a plain background. Face must be
+                               fully visible without sunglasses or hats.
+                             </div>
+                           )}
+                         </div>
   
               {formErrors.avatar && (
                 <p className="text-xs text-red-600 mt-2 flex items-center gap-1">
@@ -584,9 +649,17 @@ export default function MinorRegistration({
                     </div>
                   </div>
                 )}
-  
+              {ninStatus === 'verified' &&<GuardianForm 
+                    clear={()=>{
+                      setFormData({...formData,rsaPin:""})
+                    }}
+                    formData={formData}
+                    onSave={(pin)=>{
+                      setFormData({...formData,rsaPin:pin})
+                    }}
+                    />}
                 {/* Progressively Disclosed Fields */}
-                {ninStatus === 'verified' && (
+                {ninStatus === 'verified' && formData.rsaPin && (
                   <div className="space-y-5 pt-1">
                     {/* PFA */}
                     <div>
@@ -690,15 +763,7 @@ export default function MinorRegistration({
                         <p className="mt-1 text-xs text-red-600">{formErrors.address}</p>
                       )}
                     </div>
-                  {ninStatus === 'verified' &&<GuardianForm 
-                    clear={()=>{
-                      setFormData({...formData,rsaPin:""})
-                    }}
-                    formData={formData}
-                    onSave={(pin)=>{
-                      setFormData({...formData,rsaPin:pin})
-                    }}
-                    />}
+                 
                     {/* Job Type */}
                     <div>
                       <label
@@ -741,73 +806,73 @@ export default function MinorRegistration({
                   }}
                   />
                     {/* Upload Signature Button / Preview */}
-                    <div>
-                      <input
-                        ref={signatureInputRef}
-                        type="file"
-                        accept="image/png,image/jpeg,application/pdf"
-                        onChange={handleSignatureUpload}
-                        className="hidden"
-                      />
-  
-                      {!formData.signatureFile ? (
-                        <button
-                          type="button"
-                          onClick={() => signatureInputRef.current?.click()}
-                          className={`w-full h-12 px-4 rounded-lg border bg-white hover:bg-slate-50 active:bg-slate-100 flex items-center justify-center gap-2.5 text-[15px] font-medium text-slate-900 transition-colors cursor-pointer ${formErrors.signature ? 'border-red-400' : 'border-slate-300'
-                            }`}
-                        >
-                          <Upload className="w-5 h-5 stroke-[2]" />
-                          <span>Upload Signature</span>
-                        </button>
-                      ) : (
-                        <div className="w-full p-3 rounded-lg border border-emerald-300 bg-emerald-50/40 flex items-center justify-between gap-3">
-                          <div className="flex items-center gap-3 min-w-0">
-                            {formData.signature ? (
-                              <img
-                                src={formData.signature}
-                                alt="Signature preview"
-                                className="h-9 object-cover w-16 object-contain bg-white rounded border border-slate-200 "
-                              />
-                            ) : (
-                              <div className="w-9 h-9 rounded bg-emerald-100 text-[#00965E] flex items-center justify-center shrink-0">
-                                <FileSignature className="w-5 h-5" />
-                              </div>
-                            )}
-                            <div className="min-w-0">
-                              <p className="text-xs font-semibold text-slate-800 truncate">
-                                {formData.signatureFile.name}
-                              </p>
-                              <p className="text-[11px] text-emerald-700">Signature attached</p>
-                            </div>
-                          </div>
-  
-                          <button
-                            type="button"
-                            onClick={() =>
-                              setFormData((prev) => ({
-                                ...prev,
-                                signatureFile: null,
-                                signaturePreviewUrl: null,
-                              }))
-                            }
-                            aria-label="Remove signature"
-                            className="p-1.5 text-slate-400 hover:text-red-600 rounded-md transition-colors cursor-pointer"
-                          >
-                            <X className="w-4 h-4" />
-                          </button>
-                        </div>
-                      )}
-  
-                      {formErrors.signature && (
-                        <p className="mt-1 text-xs text-red-600">{formErrors.signature}</p>
-                      )}
-                    </div>
+                                     <div>
+                                       <input
+                                         ref={signatureInputRef}
+                                         type="file"
+                                         accept="image/png,image/jpeg,application/pdf"
+                                         onChange={handleSignatureUpload}
+                                         className="hidden"
+                                       />
+                   
+                                       {!formData.signatureFile ? (
+                                         <button
+                                           type="button"
+                                           onClick={() => signatureInputRef.current?.click()}
+                                           className={`w-full h-12 px-4 rounded-lg border bg-white hover:bg-slate-50 active:bg-slate-100 flex items-center justify-center gap-2.5 text-[15px] font-medium text-slate-900 transition-colors cursor-pointer ${formErrors.signature ? 'border-red-400' : 'border-slate-300'
+                                             }`}
+                                         >
+                                           <Upload className="w-5 h-5 stroke-[2]" />
+                                           <span>Upload Signature</span>
+                                         </button>
+                                       ) : (
+                                         <div className="w-full p-3 rounded-lg border border-emerald-300 bg-emerald-50/40 flex items-center justify-between gap-3">
+                                           <div className="flex items-center gap-3 min-w-0">
+                                             {formData.signatureUrl ? (
+                                               <img
+                                                 src={formData.signatureUrl}
+                                                 alt="Signature preview"
+                                                 className="h-9 object-cover w-16 object-contain bg-white rounded border border-slate-200 "
+                                               />
+                                             ) : (
+                                               <div className="w-9 h-9 rounded bg-emerald-100 text-[#00965E] flex items-center justify-center shrink-0">
+                                                 <FileSignature className="w-5 h-5" />
+                                               </div>
+                                             )}
+                                             <div className="min-w-0">
+                                               <p className="text-xs font-semibold text-slate-800 truncate">
+                                                 {formData.signatureFile.name}
+                                               </p>
+                                               <p className="text-[11px] text-emerald-700">Signature attached</p>
+                                             </div>
+                                           </div>
+                   
+                                           <button
+                                             type="button"
+                                             onClick={() =>
+                                               setFormData((prev) => ({
+                                                 ...prev,
+                                                 signatureFile: null,
+                                                 signatureUrl: "",
+                                               }))
+                                             }
+                                             aria-label="Remove signature"
+                                             className="p-1.5 text-slate-400 hover:text-red-600 rounded-md transition-colors cursor-pointer"
+                                           >
+                                             <X className="w-4 h-4" />
+                                           </button>
+                                         </div>
+                                       )}
+                   
+                                       {formErrors.signature && (
+                                         <p className="mt-1 text-xs text-red-600">{formErrors.signature}</p>
+                                       )}
+                                     </div>
                     {formData.signatureUrl && <NextOfKinButton
                       formData={formData}
                       openModal={() => setShowNextOfKin(true)}
                     />}
-                    {formData?.signatureUrl && <ConsentFormButton
+                    {formData?.signatureUrl && String(formData.phoneNumber).length >= 11 && <ConsentFormButton
                       error={formErrors.consentForm}
                       formData={formData}
                       onOpenForm={()=>{
@@ -829,38 +894,42 @@ export default function MinorRegistration({
           </form>
         </div>
         
-        {showCamra && <CameraView
-          onChange={(file, base64) => {
-            setFormData({
-              ...formData,
-              avatarBase64: base64,
-              photoFile: file
-            })
-            localStorage.setItem(CONSTANT.LocalStore.avatarBase64,base64)
-            setShowCamera(false)
-          }}
-          onClose={() => {
-            setShowCamera(false)
-          }}
-        />}
+       {showCamra && <CameraView
+               onChange={(file, base64) => {
+                 setFormData({
+                   ...formData,
+                   avatarBase64:base64,
+                   photoFile:base64ToFile(base64,"portrait.png","image/png")
+                 })
+                 localStorage.setItem(CONSTANT.LocalStore.avatarBase64,base64)
+                 setShowCamera(false)
+               }}
+               onClose={() => {
+                 setShowCamera(false)
+               }}
+             />}
         {showNextOfKin && <NextOfKinForm
           onClose={() => setShowNextOfKin(false)}
           formData={formData}
           onSave={(data) => {
-            setFormData({ ...formData, ...data })
-            setShowNextOfKin(false)
-          }}
-        />}
-        {showConsentModal && <ConsentFormModal 
-        formData={formData}
-        onClose={()=>{
-          setConsentModal(false)
-        }}
-        onSave={(data,file)=>{
-          setFormData({ ...formData, consentFormBase64:data,consentFormFile:file })
-          setConsentModal(false)
+          setFormData({ ...formData, ...data })
+          setShowNextOfKin(false)
         }}
         />}
+          {showConsentModal && <ConsentFormModal 
+             formData={formData}
+             onClose={()=>{
+               setConsentModal(false)
+             }}
+             onSave={(data,base64,file)=>{
+               setFormData({ ...formData, 
+                 consentFormBase64:data,
+                 consentFormFile:file 
+               })
+               console.log(base64);
+               setConsentModal(false)
+             }}
+             />}
         {showState && <StateModal 
        onClose={()=>{
           setShowState(false)

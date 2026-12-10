@@ -1,3 +1,5 @@
+"use client"
+/* eslint-disable  react-hooks/exhaustive-deps */
 import React, { FormEvent, useCallback, useEffect, useMemo, useState } from 'react';
 import { Info, ArrowRight, Lock, CreditCard, CheckCircle2, User, Building2, X, CheckCircle } from 'lucide-react';
 import { SignUpProps } from '@/app/includes/types';
@@ -8,7 +10,7 @@ import { PaymentOptionsModal } from '@/app/dashboard/remit/components/payment_op
 import { CONSTANT } from '@/app/includes/constants';
 
 const MIN_FUNDING_AMOUNT = 1000;
-const MAX_PIN_RETRIES = 5;
+const MAX_PIN_RETRIES = 4;
 
 function parseAmount(value: string | number): number {
   const cleaned = String(value ?? '').replace(/[, ]/g, '').trim();
@@ -59,7 +61,6 @@ export default function NONPINComponent({
     const attemptPinGeneration = (retryCount: number) => {
       if (isCancelled) return;
       setStage('loading');
-
       HandleGenerateRSAPIN({
         nin: formData.nin!,
         setId: formData.setId!,
@@ -68,13 +69,16 @@ export default function NONPINComponent({
         .then((res) => {
           if (isCancelled) return;
 
-          if (!res?.status && retryCount < MAX_PIN_RETRIES) {
+          if (!res?.status) {
+            if(retryCount < MAX_PIN_RETRIES){
             timeoutId = setTimeout(() => {
               attemptPinGeneration(retryCount + 1);
             }, 1000);
             return;
+          }else{
+            setStage('failed'); 
           }
-
+          }
           if (res?.status && res?.data?.spin) {
             const decodedPin = Base64Decode(res.data.spin);
             setData((prev) => ({
@@ -84,6 +88,7 @@ export default function NONPINComponent({
               trackingId: res.data?.trackingId || '',
             }));
             setStage('success');
+            localStorage.setItem(`${formData.nin}`,decodedPin);
             localStorage.removeItem(CONSTANT.LocalStore.nextOfKin);
             // call pfc
             handleCallPFC(res.data?.trackingId || '')
