@@ -153,7 +153,9 @@ const [listValidation,setListValidation] = useState<ValidationProp[]>([]);
                         ...formData,
                         fullName:res.data?.name,
                         isValid: true,
-                        ...res.data
+                        ...res.data,
+                        // A registered phone number was entered: continue with the RSA PIN found for it (BAH-400).
+                        ...(res.data?.resolvedFromPhone && res.data?.rsaPin ? { rsaPin: String(res.data.rsaPin) } : {})
                     }
                     setFormData(data);
                 }
