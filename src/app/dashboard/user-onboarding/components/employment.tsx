@@ -1,5 +1,4 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
-/* eslint-disable react-hooks/set-state-in-effect */
 "use client"
 import { FormEvent, useEffect, useState } from "react";
 import useHttpHook from "@/app/includes/useHttpHook";
@@ -7,7 +6,7 @@ import BaseInput from "@/app/components/baseInput";
 import BaseButton from "@/app/components/baseButton";
 import BaseSelect from "@/app/components/baseSelect";
 import { ItemProps } from "@/app/includes/types";
-import { ReturnAllNumbers } from "@/app/includes/functions";
+import { ReturnAddress, ReturnAllNumbers } from "@/app/includes/functions";
 import BaseInputDate from "@/app/components/baseInputDate";
 import { Calendar } from "lucide-react";
 import dayjs from "dayjs";
@@ -26,9 +25,9 @@ export interface EmploymentProps {
     employerStreetName?: string;
 }
 
-export const EmploymentPage = ({ onClose, onSuccess, trackingId }: { onClose: () => void; onSuccess: (tempPIN: string) => void; trackingId: string }) => {
+export const EmploymentPage = ({ onClose: _onClose, onSuccess, trackingId }: { onClose: () => void; onSuccess: (tempPIN: string) => void; trackingId: string }) => {
     const [listOfConsent, setListOfConsent] = useState<ItemProps[]>([]);
-    const [selectedOption, setSelectedOption] = useState<ItemProps | null>(null)
+    const [_selectedOption, _setSelectedOption] = useState<ItemProps | null>(null)
     const [showConsent, setConsent] = useState<boolean>(false);
     const { GetListOfSectors, handleEmploymentDetails, loading } = useHttpHook()
     const ListOfConsent = () => {
@@ -46,6 +45,8 @@ export const EmploymentPage = ({ onClose, onSuccess, trackingId }: { onClose: ()
             }
         })
     }
+    /* eslint-disable react-hooks/exhaustive-deps */
+    // intent: mounted-only fetch employment sectors list
     useEffect(() => {
         ListOfConsent();
     }, []);
@@ -198,7 +199,7 @@ export const EmploymentPage = ({ onClose, onSuccess, trackingId }: { onClose: ()
                         })
                     }}
                     required
-                    onValueChange={({ value }) => {
+                    onValueChange={({ value: _value }) => {
 
                     }}
                     max={30}
@@ -230,10 +231,10 @@ export const EmploymentPage = ({ onClose, onSuccess, trackingId }: { onClose: ()
                     onValueChange={({ value }) => {
                         setFormData({
                             ...formData,
-                            employerStreetName: value
+                            employerStreetName:ReturnAddress(value)
                         })
                     }}
-                    max={90}
+                    max={99}
                     label="Employer Street Name"
                     placeholder="Enter Employer Street Name."
                 />

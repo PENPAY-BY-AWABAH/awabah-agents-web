@@ -1,5 +1,3 @@
-/* eslint-disable @typescript-eslint/no-non-null-asserted-optional-chain */
-/* eslint-disable react-hooks/set-state-in-effect */
 "use client"
 import { BackIcon } from "@/app/assets/back-icon";
 import { BankIcon } from "@/app/assets/bank-icon";
@@ -10,6 +8,7 @@ import useHttpHook from "@/app/includes/useHttpHook";
 import { ROUTES } from "@/app/includes/constants";
 import { LinkBankModal } from "./components/link-modal";
 import { TransactionPINModal } from "../withdrawal/components/transaction-PIN";
+import { AgentWithdrawalGateway, PaymentGatewayModal } from "../withdrawal/components/payment-gateway-modal";
 import { useRouter } from "next/navigation";
 
 const Page = () => {
@@ -17,12 +16,13 @@ const Page = () => {
     const [listOfBanks, setListOfBanks] = useState<SavedAccountProps[]>([]);
     const [selectedOption, setSelectedOption] = useState<SavedAccountProps | null>(null)
     const [addNewAccount, setAddNewAccount] = useState<boolean>(false);
-    const [txtPin, setTxtPin] = useState<string>("");
     const [addNewAccountDetails, setAddNewAccountDetails] = useState<BankItemProps | null>(null);
+    const [showGatewayModal, setShowGatewayModal] = useState<boolean>(false);
     const [showTxtPin, setShowTxtPin] = useState<boolean>(false);
+    const [paymentGateway, setPaymentGateway] = useState<AgentWithdrawalGateway>("monnify");
 
     const navigate = useRouter();
-    const { getMyBanks, removeAcount, loading,handleWithdrawalToAccount } = useHttpHook()
+    const { getMyBanks, removeAcount, loading } = useHttpHook()
     const ListOfBanks = () => {
         getMyBanks().then((res) => {
             if (res.status) {
@@ -34,6 +34,8 @@ const Page = () => {
             }
         })
     }
+    /* eslint-disable react-hooks/exhaustive-deps */
+    // intent: mounted-only load saved banks + read newly-added from localStorage
     useEffect(() => {
         ListOfBanks();
         const newAccount = localStorage.getItem("newlyAddedAccount");
@@ -43,13 +45,6 @@ const Page = () => {
             localStorage.removeItem("newlyAddedAccount");
         }
     }, []);
-const handleWithdrawal = ()=>{
-handleWithdrawalToAccount({
-    pin:txtPin
-}).then((res)=>{
-
-})
-}
     return <div className="fixed top-0 left-0 w-full h-full bg-white p-[16px] lg:p-6 z-10">
         <div className="mb-6">
             <button
@@ -125,7 +120,7 @@ handleWithdrawalToAccount({
                                 <BaseButton
                                     disabled={selectedOption === null}
                                     onClick={()=>{
-                                        setShowTxtPin(true)
+                                        setShowGatewayModal(true)
                                     }}
                                     text="Withdraw to this Account"
                                     type="button"
@@ -160,7 +155,7 @@ handleWithdrawalToAccount({
                 <div className="text-black flex font-medium text-center mb-2 m-auto items-center justify-center">
                     <svg width="86" height="86" viewBox="0 0 86 86" fill="none" xmlns="http://www.w3.org/2000/svg">
                         <rect x="0.860008" y="0.860008" width="84.2808" height="84.2808" rx="42.1404" stroke="#07AE20" strokeWidth="1.72002" />
-                        <path d="M57.1303 33.5283C57.7438 35.1107 56.8852 36.1943 55.224 37.2636C53.8838 38.1236 52.1767 39.0582 50.3678 40.6535C48.5933 42.2173 46.8633 44.1021 45.3253 45.9569C44.0094 47.5492 42.7567 49.1926 41.5699 50.8833C40.9765 51.7304 40.1466 52.9946 40.1466 52.9946C39.8488 53.4547 39.4386 53.8313 38.9549 54.0888C38.4711 54.3464 37.9297 54.4764 37.3817 54.4666C36.834 54.4634 36.2963 54.3201 35.8196 54.0504C35.3429 53.7807 34.9432 53.3936 34.6583 52.9258C33.2264 50.5221 32.1227 49.5718 31.6153 49.2321C30.2579 48.3176 28.6641 48.1857 28.6641 46.0586C28.6641 44.3687 30.0902 42.9999 31.849 42.9999C33.0917 43.0457 34.2455 43.5345 35.2689 44.2225C35.9225 44.6611 36.6148 45.243 37.3344 46.007C38.2987 44.6911 39.3015 43.4039 40.3415 42.147C41.9999 40.1475 43.9579 38.0018 46.0577 36.1499C48.1218 34.3295 50.5083 32.6253 53.0381 31.7252C54.6865 31.1375 56.5183 31.9445 57.1303 33.5283Z" stroke="#07AE20" strokeWidth="1.14668" strokeLinecap="round" stroke-linejoin="round" />
+                        <path d="M57.1303 33.5283C57.7438 35.1107 56.8852 36.1943 55.224 37.2636C53.8838 38.1236 52.1767 39.0582 50.3678 40.6535C48.5933 42.2173 46.8633 44.1021 45.3253 45.9569C44.0094 47.5492 42.7567 49.1926 41.5699 50.8833C40.9765 51.7304 40.1466 52.9946 40.1466 52.9946C39.8488 53.4547 39.4386 53.8313 38.9549 54.0888C38.4711 54.3464 37.9297 54.4764 37.3817 54.4666C36.834 54.4634 36.2963 54.3201 35.8196 54.0504C35.3429 53.7807 34.9432 53.3936 34.6583 52.9258C33.2264 50.5221 32.1227 49.5718 31.6153 49.2321C30.2579 48.3176 28.6641 48.1857 28.6641 46.0586C28.6641 44.3687 30.0902 42.9999 31.849 42.9999C33.0917 43.0457 34.2455 43.5345 35.2689 44.2225C35.9225 44.6611 36.6148 45.243 37.3344 46.007C38.2987 44.6911 39.3015 43.4039 40.3415 42.147C41.9999 40.1475 43.9579 38.0018 46.0577 36.1499C48.1218 34.3295 50.5083 32.6253 53.0381 31.7252C54.6865 31.1375 56.5183 31.9445 57.1303 33.5283Z" stroke="#07AE20" strokeWidth="1.14668" strokeLinecap="round" strokeLinejoin="round" />
                     </svg>
                 </div>
                 <div className="text-black text-center w-[60%] text-[14px] font-normal m-auto mb-4">Your <b>{addNewAccountDetails?.name}</b> Account has been saved successfully!</div>
@@ -178,13 +173,26 @@ handleWithdrawalToAccount({
             onClose={() => { }}
             text={listOfBanks.length > 0 ? "Linking your bank account..." : "Loading your bank accounts..."}
         />}
-        {showTxtPin &&<TransactionPINModal
-        onClose={()=>{
-            setShowTxtPin(false)
-        }}
-        account_number={selectedOption?.accountNumber!}
-        bankName={selectedOption?.bankName!}
-        />}
+        {showGatewayModal && selectedOption && (
+            <PaymentGatewayModal
+                onClose={() => setShowGatewayModal(false)}
+                onContinue={(gateway) => {
+                    setPaymentGateway(gateway);
+                    setShowGatewayModal(false);
+                    setShowTxtPin(true);
+                }}
+            />
+        )}
+        {showTxtPin && selectedOption?.accountNumber && selectedOption?.bankName && (
+            <TransactionPINModal
+                onClose={() => {
+                    setShowTxtPin(false);
+                }}
+                account_number={selectedOption.accountNumber}
+                bankName={selectedOption.bankName}
+                paymentGateway={paymentGateway}
+            />
+        )}
     </div>
 }
 export default Page;

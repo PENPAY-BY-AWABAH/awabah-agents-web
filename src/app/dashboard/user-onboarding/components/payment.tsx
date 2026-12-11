@@ -1,4 +1,5 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
+/* eslint-disable react-hooks/exhaustive-deps */
 import BaseButton from "@/app/components/baseButton";
 import BaseInput from "@/app/components/baseInput";
 import useHttpHook from "@/app/includes/useHttpHook";
@@ -22,16 +23,18 @@ export const PaymentComponent = ({onSuccess,userdata}:{onSuccess:()=>void;userda
     })
 
     const handleSubmit = (e: FormEvent) => {
-        e.preventDefault()
+        e.preventDefault();
+        const webhook = String(window.location.href).split("?").filter((a,i)=>i == 0).join("");
         const amount = parseFloat(formData.amount || "0")
         if (amount < 3000) return alert("Minimum amount is ₦3,000")
         remitMicroPension({
-            rsaPin: formData.rsaPIN,
-            phoneNumber: userdata.phoneNumber || formData.phoneNumber,
-            providerId: userdata?.pfaCode || formData.providerId,
-            pfaName: userdata?.pfaName || formData.pfaName,
+            rsaPin: formData.rsaPIN!,
+            phoneNumber: (userdata.phoneNumber || formData.phoneNumber!),
+            providerId: (userdata?.pfaCode || formData.providerId!),
+            pfaName: String(userdata?.pfaName || formData.pfaName),
+            callback_url:webhook,
             fullName: (userdata.firstName || "") + " " + (userdata.lastName || ""),
-            amount: amount,
+            amount: String(amount),
             paymentOption: "monnify"
         }).then((res) => {
             if (res.status) {

@@ -36,7 +36,7 @@ export const ErrorMap:Record<string,string> = {
 }
 
 export const CONSTANT = {
-    BaseURL:"http://localhost/awabah-api/v1/",
+    BaseURL:process.env.NEXT_PUBLIC_BASEURL,
     LocalStore:{
         token:"token",
         baseUrl:"baseurl", 
@@ -46,10 +46,14 @@ export const CONSTANT = {
         userFormFields:"userFormFields",
         historySection:"historySection",
         registrationForm:"registrationForm",
-        nextOfKin:"nextOfKin"
+        nextOfKin:"nextOfKin",
+        showPrimer:"showPrimer",
+        formDraft:"formDraft",
+        avatarBase64:"avatarBase64"
     },
     Event:{
-        showRegisterOptions:"showRegisterOptions"
+        showRegisterOptions:"showRegisterOptions",
+        getRSAPIN:"getRSAPIN"
     }
 }
 export const Currency = {

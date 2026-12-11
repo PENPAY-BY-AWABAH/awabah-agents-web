@@ -2,7 +2,6 @@
 import { useState } from "react";
 import { toast } from "react-toastify";
 import { CONSTANT, ErrorMap, ROUTES } from "./constants";
-import {name} from "../../../package.json"
 import { useRouter } from "next/navigation";
 interface ApiResponse {
     status:boolean;
@@ -42,7 +41,7 @@ export interface UnknownKeyPair {
 export const useApiRequest = ()=>{
   const navigate = useRouter()
     const [loading,setLoading] = useState<boolean>(false);
-    const call = async(props:PayloadProps,showMessage?:boolean,hideFailMessage?:boolean)=>{
+    const call = async(props:PayloadProps,showMessage?:boolean)=>{
     return new Promise<ApiResponse>(async (resolve)=>{
         const body = new FormData();
         const accessToken = await localStorage.getItem(CONSTANT.LocalStore.token)
@@ -96,15 +95,10 @@ export const useApiRequest = ()=>{
               navigate.replace(ROUTES.login)
             }
             resolve(response)
-        }).catch((error)=>{
-            setLoading(false)
-            if(!hideFailMessage)
-            {
-            toast.error("Failed to fetch. Please check your internet connectivity.")  
-            }
+        }).catch((_error)=>{
             resolve({
                 status:false,
-                message:"Failed to fetch. Please check your internet connectivity.",
+                message:"Sorry, we hit a snag. Please check back later.",
                 data:{}
             })
         })
@@ -124,7 +118,11 @@ export const ValidateEmail = (value:string)=>{
 }
 export function RemoveSpecialCharaters(d: string) {
   d = String(d).trim();
-  return d.replace(/[-+,&\/\\#()$~%.;'":*?<>{}@ ]/g, '');
+  return d.replace(/[-+,&\/\\#()$~%.;'":*?<>{}@]/g, '');
+}
+export function ReturnAddress(d: string) {
+  d = String(d).trim();
+  return d.replace(/[-+&\/\\#()$~%.;'":*?<>{}@]/g, '');
 }
 export function ReturnAllNumbers(d: string) {
   d = String(d).trim();
@@ -290,6 +288,7 @@ export const ExportJSONFile = (list:any[],fileName:string = "excelfile")=>{
     }
   ]
  }
+ 
  export const SendWindowMessage = (name:string,data:any)=>{
  const CustomMessage = new CustomEvent(name, {
   detail:data
@@ -337,6 +336,7 @@ export function ReturnAllFloatNumbers(d: string) {
   d = String(d).trim();
   return d.replace(/[-+,&\/\\#()$~%;'":*?<>{}A-Z a-z]/g, '');
 }
+
 export const Base64Decode = (str: string) => {
   try {
     const normalized = String(str)
@@ -359,3 +359,127 @@ export const Base64Decode = (str: string) => {
     return "";
   }
 }
+export function isValidNigerianMobile(input:string) {
+  if (typeof input !== "string") return false;
+  const cleaned = input.replace(/[ ]/g,'').trim().replace(/[\s\-().]/g, "");
+  const validPrefixes = [
+    "703", "704", "706", "803", "806", "810", "813", "814", "816", "903", "906", "913", "916",
+    "701", "708", "802", "808", "812", "901", "902", "904", "907", "911", "912",
+    "705", "805", "807", "811", "815", "905", "915",
+    "809", "817", "818", "908", "909",
+    "702", "707", "709", "804"
+  ];
+
+  const prefixPattern = validPrefixes.join("|");
+  const regex = new RegExp(`^(?:\\+?234|0)(${prefixPattern})\\d{7}$`);
+  return regex.test(cleaned);
+}
+
+export const fileToBase64 = (file:File):Promise<string> => {
+  return new Promise((resolve, reject) => {
+    if (!file) {
+      return reject("Please select a file.");
+    }
+
+    const reader = new FileReader();
+    reader.readAsDataURL(file);
+
+    reader.onload = () => resolve(reader.result as string);
+    reader.onerror = (error) => reject(error);
+  });
+};
+
+export function base64ToFile(
+  base64String: string,
+  fileName: string,
+  mimeType?: string
+): File {
+  // Strip optional data URL prefix (e.g., "data:image/png;base64,")
+  const base64Data: string = base64String.includes(",")
+    ? base64String.split(",")[1]
+    : base64String;
+
+  // Infer MIME type from data URL if not explicitly provided
+  const detectedMimeType: string =
+    mimeType ??
+    base64String.match(/^data:([^;]+);base64,/)?.[1] ??
+    "application/octet-stream";
+
+  // Decode Base64 to binary string
+  const binaryString: string = atob(base64Data);
+  const byteLength: number = binaryString.length;
+  const byteArray = new Uint8Array(byteLength);
+
+  for (let i = 0; i < byteLength; i++) {
+    byteArray[i] = binaryString.charCodeAt(i);
+  }
+
+  return new File([byteArray], fileName, { type: detectedMimeType });
+}
+
+
+
+
+export function isValidRsaPin(pin:string) {
+  if (typeof pin !== "string") {
+    return false;
+  }
+  const normalized = pin.trim();
+  const pattern = /^PEN\d{12}$/;
+  return pattern.test(normalized);
+}
+
+export const htmlToPdfBlob = async (source:HTMLDivElement, options = {}) => {
+  const opt:any = {
+    margin: 1,
+    image: { type: 'jpeg', quality: 0.98 },
+    html2canvas: { scale: 2, useCORS: true },
+    jsPDF: { unit: 'in', format: 'a4', orientation: 'portrait' },
+    ...options,
+  };
+
+  // html2pdf.js is browser-only (references `self`, `window`, `document` at load).
+  // Import it lazily so SSR/prerender never evaluates it.
+  const html2pdfModule = (await import("html2pdf.js")).default;
+  const html2pdf = typeof html2pdfModule === "function"
+    ? html2pdfModule
+    : (html2pdfModule as any).default;
+
+  const blob = await html2pdf().set(opt).from(source).outputPdf('blob');
+  return blob;
+};
+export const reduceImageSize = (base64String: string, quality: number = 0.7, maxWidth: number = 1000, maxHeight: number = 1000): Promise<string> => {
+    return new Promise((resolve) => {
+        const img = new Image();
+        img.src = base64String;
+        img.onload = () => {
+            const canvas = document.createElement('canvas');
+            let width = img.width;
+            let height = img.height;
+
+            // Calculate new dimensions while maintaining aspect ratio
+            if (width > height) {
+                if (width > maxWidth) {
+                    height = Math.round((height * maxWidth) / width);
+                    width = maxWidth;
+                }
+            } else {
+                if (height > maxHeight) {
+                    width = Math.round((width * maxHeight) / height);
+                    height = maxHeight;
+                }
+            }
+
+            canvas.width = width;
+            canvas.height = height;
+
+            const ctx = canvas.getContext('2d');
+            if (ctx) {
+                ctx.drawImage(img, 0, 0, width, height);
+            }
+
+            const compressedBase64 = canvas.toDataURL('image/jpeg', quality);
+            resolve(compressedBase64);
+        };
+    });
+};

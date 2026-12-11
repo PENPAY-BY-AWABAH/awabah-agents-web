@@ -1,6 +1,7 @@
 /* eslint-disable @typescript-eslint/no-unused-vars */
-/* eslint-disable react-hooks/set-state-in-effect */
 /* eslint-disable react/no-unescaped-entities */
+/* eslint-disable react-hooks/exhaustive-deps */
+
 import BaseButton from "@/app/components/baseButton"
 import { BaseLoader } from "@/app/components/baseLoader"
 import { OTPBaseInput } from "@/app/components/baseOTPInput"
@@ -34,6 +35,7 @@ export const OtpSection = ({email,onClose,trackingId,userIsMinor}:{email:string;
         handleSendOtp(email).then((res)=>{
         })
     }
+   
     useEffect(()=>{
         setFormData({
             ...formData,

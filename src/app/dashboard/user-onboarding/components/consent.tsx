@@ -7,12 +7,12 @@ import BaseButton from "@/app/components/baseButton";
 import BaseToggleBtn from "@/app/components/baseCheckBox";
 import useHttpHook from "@/app/includes/useHttpHook";
 import { BaseLoader } from "@/app/components/baseLoader";
-import { SignUpProps } from "../page";
 import moment from "moment";
 import html2canvas from "html2canvas";
 import { CONSTANT, ROUTES } from "@/app/includes/constants";
-import { toast } from "react-toastify";
 import { Base64Decode } from "@/app/includes/functions";
+import { InfoIcon } from "lucide-react";
+import { SignUpProps } from "@/app/includes/types";
 export interface BankProps {
   accountN?: string;
   firstName?: string;
@@ -22,17 +22,48 @@ export interface BankProps {
 }
 
 export const ConsentPage = ({onClose,onSuccess,trackingId,email,userData}:{onClose:()=>void;onSuccess:(data:{rsaPin:string})=>void;trackingId:string;email:string;userData?:SignUpProps}) => {
-    const [agree,setAgree] = useState<boolean>(false);
+  const divRef = useRef<HTMLDivElement>(null);
+  const [agree,setAgree] = useState<boolean>(false);
+  const [loading,setLoading] = useState<boolean>(false);
     const [processed,setProcessed] = useState<string>("");
-    const {RequestForRSAPIN,loading,ShowMessage} = useHttpHook()
+    const {RequestForRSAPIN,ShowMessage} = useHttpHook()
+   
+    const Download = async () => {
+      try {
+        const canvas = await html2canvas(divRef.current!);
+        const base64String = canvas.toDataURL("image/png");
+        const base64Data = base64String.includes(",")
+          ? base64String.split(",")[1]
+          : base64String;
+        const trackingId = `consent-form-${userData?.nin}`;
+
+        const form = new FormData();
+        form.append("trackingId", trackingId);
+        form.append("base64", base64Data);
+
+        const uploadRes = await fetch("/api/upload-consent", {
+          method: "POST",
+          body: form
+        });
+        const upload = await uploadRes.json();
+        if (!upload?.status || !upload?.data?.key) {
+          return null;
+        }
+        return upload.data.key;
+      } catch (e){
+        return null;
+      }
+    };
     const handleSaveConsent = () => {
-        Download().then((res)=>{
-          if(res === "") {
-            ShowMessage({message:"Failed to create consent form,please try again.",position:"center",status:false,data:{}})
-            return;
-          };
-        RequestForRSAPIN({email,trackingId,consentForm:res}).then((res)=>{
-          if(res.data?.processed)
+      setLoading(true);
+        Download().then((key)=>{
+        if(String(key) !== `rsa-pin-registration/consent-form-${userData?.nin}.png`){
+            setLoading(false);
+            return ShowMessage({message:"Failed to upload consent form",position:"center",status:false,data:{}});
+        }
+        RequestForRSAPIN({email,trackingId,consentForm:`https://pub-29983edc20e94bc3b1a81705aa08f9d5.r2.dev/${key}`}).then((res)=>{
+           setLoading(false);
+          if(res.data?.processed || res.data?.pushedLater)
               {
                 ShowMessage({message:res.message,position:"center",status:true,data:{}})
                 return setProcessed(res.message);   
@@ -58,22 +89,7 @@ export const ConsentPage = ({onClose,onSuccess,trackingId,email,userData}:{onClo
         })
         });
     }
-    const divRef = useRef<HTMLDivElement>(null);
-    const Download = async()=>{
-      let dataURL = "";
-      try {
-      const canvas = await html2canvas(divRef.current!);
-      dataURL = canvas.toDataURL('image/png');
-      } catch (e) {
-        // fallback: return empty string if html2canvas fails
-      }
-      return dataURL;
-    // Create a temporary link to trigger download
-    // const link = document.createElement('a');
-    // link.href = dataURL;
-    // link.download = `consent-form`;
-    // link.click();
-    }
+
     if(processed){
       return <div className="mt-[0px] flex justify-center items-center h-full px-[40px] absolute top-[0px] left-[0px] right-[0px]  bg-white">
         <div className="lg:w-[400px] h-full pt-[55%]  lg:pt-[60px]">
@@ -130,7 +146,7 @@ export const ConsentPage = ({onClose,onSuccess,trackingId,email,userData}:{onClo
    <div className="m-auto items-center text-center ">
             <div 
             className="m-auto items-center text-center ">
-            <style>{`
+  <style>{`
     .page {
       margin: 0 auto;
       background: #ffffff;
@@ -346,9 +362,8 @@ export const ConsentPage = ({onClose,onSuccess,trackingId,email,userData}:{onClo
     </div>
   </div>
     </div>
-                        <div
-                        className="w-full pb-[16px] text-left">
-                            <div className="items-left mb-4 flex gap-2 items-center mt-0">
+   <div className="w-full pb-[16px] text-left">
+    <div className="items-left mb-2 flex gap-2 items-center mt-0">
                             <BaseToggleBtn
                             onChange={()=>setAgree(!agree)}
                             value={agree}
@@ -357,17 +372,23 @@ export const ConsentPage = ({onClose,onSuccess,trackingId,email,userData}:{onClo
                              <div className="text-gray-500 text-[14px] mt-0">
                             I agree to the terms and conditions
                         </div>
-                            </div>
+    </div>
+    <div className="rounded-md bg-red-50 p-4 mb-4">
+    <div className="flex text-red-600 text-[12px] ms-3 gap-2">
+      <InfoIcon className="text-red-600 " size={15}/>
+      Please read the consent document before confirming your agreement.
+    </div>
+    </div>
                             <BaseButton
-                            disabled={!agree}
+                            disabled={agree === false}
                             text={"Request for RSA PIN"}
                             type={"submit"}
                             onClick={()=>handleSaveConsent()}
                             />
                         </div>
-                    </div>
-                </div>
+        </div>
+      </div>
     </div>
-    {loading && <BaseLoader color="green" size="lg" modal />}
+    {loading && <BaseLoader text="Proccessing..." color="green" size="lg" modal />}
     </div>
 }

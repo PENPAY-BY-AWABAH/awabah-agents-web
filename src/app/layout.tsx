@@ -4,8 +4,8 @@ import "./globals.css";
 import { Suspense, useEffect } from "react";
 import { BaseLoader } from "./components/baseLoader";
 import { CONSTANT } from "./includes/constants";
-import useHttpHook from './includes/useHttpHook';
-import useCommissionStore from './includes/store';
+import RegisterOptions from './dashboard/components/registerOptions';
+import PensionOgaCreatePassword from './pension-oga';
 
 export default function RootLayout({
   children,
@@ -57,8 +57,10 @@ useEffect(() => {
           </div>}
         >
       {children}
-      </Suspense>
+      <RegisterOptions />
       <ToastContainer />
+      <PensionOgaCreatePassword />
+      </Suspense>
       </body>
     </html>
   );

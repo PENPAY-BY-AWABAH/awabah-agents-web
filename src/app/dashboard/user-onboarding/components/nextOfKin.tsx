@@ -10,6 +10,7 @@ import { ItemProps } from "@/app/includes/types";
 import { BaseLoader } from "@/app/components/baseLoader";
 import { CONSTANT } from "@/app/includes/constants";
 import { SignUpProps } from "@/app/register/page";
+import { ReturnAddress } from "@/app/includes/functions";
 export interface NextOfKinProps {
   email?: string;
   firstName?: string;
@@ -90,7 +91,8 @@ export const NextOfKinPage = ({onSuccess,trackingId,userIsMinor}:{onClose:()=>vo
     return <div className="mt-[20px]">
        <div >
             <div className="text-[#009668] text-[14px] text-left mt-4">Next of kin details</div>
-                <form onSubmit={handleSubmit}>
+                <form onSubmit={handleSubmit}
+                >
                         <BaseInput
                             type="text"
                             name="firstName"
@@ -155,7 +157,7 @@ export const NextOfKinPage = ({onSuccess,trackingId,userIsMinor}:{onClose:()=>vo
                         <div className="text-left">
                     <BaseSelect
                     name="bvn"
-                    list={["AUNTY", "BROTHER", "BROTHER-IN-LAW", "COUSIN", "DAUGHTER", "DAUGHTER-IN-LAW", "FATHER", "FATHER-IN-LAW", "FIANCE", "FIANCEE", "GRANDFATHER", "GRANDDAUGHTER", "GRANDMOTHER", "GRANDSON", "HUSBAND", "MOTHER", "MOTHER-IN-LAW", "NEPHEW", "NIECE", "SISTER", "SISTER-IN-LAW", "SON", "SON-IN-LAW", "SPOUSE", "UNCLE", "WIFE", "Guardian", "FRIEND", "RELATIVES"].map((item, index) => {
+                    list={["AUNTY", "BROTHER", "BROTHER-IN-LAW", "COUSIN", "DAUGHTER", "DAUGHTER-IN-LAW", "FATHER", "FATHER-IN-LAW", "FIANCE", "FIANCEE", "GRANDFATHER", "GRANDDAUGHTER", "GRANDMOTHER", "GRANDSON", "HUSBAND", "MOTHER", "MOTHER-IN-LAW", "NEPHEW", "NIECE", "SISTER", "SISTER-IN-LAW", "SON", "SON-IN-LAW", "SPOUSE", "UNCLE", "WIFE", "Guardian", "FRIEND", "RELATIVES"].map((item, _index) => {
                         return { title: item, description: item };
                     }) as unknown as ItemProps[]}
                     required
@@ -178,11 +180,11 @@ export const NextOfKinPage = ({onSuccess,trackingId,userIsMinor}:{onClose:()=>vo
                             name="nin"
                             value={formData.streetName}
                             required
-                            max={150}
+                            max={99}
                             onValueChange={({ value }) => {
                                 setFormData({
                                     ...formData,
-                                    streetName: value
+                                    streetName: ReturnAddress(value)
                                 })
                             }}
                             label="Street Name"

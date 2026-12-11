@@ -1,4 +1,3 @@
-/* eslint-disable react-hooks/set-state-in-effect */
 /* eslint-disable @next/next/no-img-element */
 "use client";
 import { useEffect, useState } from "react";
@@ -13,7 +12,6 @@ import { CONSTANT, placeHolderAvatar, ROUTES } from "../includes/constants";
 import Link from "next/link";
 import { BellIcon } from "../assets/bell-icon";
 import { Share2Icon } from "lucide-react";
-import RegisterOptions from "./components/registerOptions";
 import { useRouter } from "next/navigation";
 import { BaseLoader } from "../components/baseLoader";
 export interface UserDetails {
@@ -62,6 +60,8 @@ const Page = () => {
     const { userDetails, update } = useCommissionStore()
     const details = userDetails as UserDetails
     const [showShareModal, setShowShareModal] = useState(false);
+    /* eslint-disable react-hooks/exhaustive-deps */
+    // intent: mounted-only refresh agent profile
     useEffect(() => {
         getAgentProfile().then((res) => {
             if (res.status) {
@@ -124,7 +124,6 @@ const Page = () => {
         <FeaturesBtnSection />
         <PerformanceSection />
         <HistorySection />
-        <RegisterOptions />
         {showShareModal && <ShareModal
             onClose={() => setShowShareModal(false)}
         />}

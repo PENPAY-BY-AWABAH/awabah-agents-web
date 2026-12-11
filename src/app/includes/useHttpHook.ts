@@ -3,8 +3,10 @@ import { useState } from "react";
 import { LoginProps } from "./types";
 import { toast } from "react-toastify";
 import { useApiRequest } from "./functions";
-import {name}  from "../../../package.json";
+import pkg from "../../../package.json";
+const { name } = pkg;
 import { UserItemProp } from "../dashboard/components/users";
+import { CONSTANT } from "./constants";
 export interface ApiResponse {
     status:boolean;
     message:string;
@@ -74,7 +76,7 @@ const useHttpHook = () => {
             }
                 if(res.status && res.data?.accessToken)
                 {
-                    window.localStorage.setItem(name,res.data.accessToken);
+                    window.localStorage.setItem(CONSTANT.LocalStore.token,res.data.accessToken);
                 } 
                 resolve(res);
             })
@@ -393,7 +395,7 @@ const getAgentProfile  = () => {
         return new Promise<ApiResponse>((resolve) => {
             setLoading(true);
            call({
-                path:`agent-save-next-of-kin`,
+                path:`pencas-save-next-of-kin`,
                 body:data,
                 method:"POST",
                 requestType:"json"
@@ -637,7 +639,16 @@ const updatePIN = (data:any)=>{
             })
         })
     }
-    const remitMicroPension = (data:any)=>{
+    const remitMicroPension = (data:{
+        amount:string;
+        providerId:string;
+        phoneNumber:string;
+        fullName:string;
+        rsaPin:string;
+        pfaName?:string;
+        paymentOption:string;
+        callback_url:string;
+    })=>{
         return new Promise<ApiResponse>((resolve) => {
          setLoading(true);
            call({
@@ -856,6 +867,20 @@ const handleRSAPINRequest =(data:any)=>{
             })
         })
     }
+    const getUserByUserID  =(id:string)=>{
+        return new Promise<ApiResponse>((resolve) => {
+         setLoading(true);
+           call({
+                path:`agent-get-user-by-id`,
+                body:{id},
+                method:"POST",
+                requestType:"json"
+            }).then((res) => {
+                setLoading(false);
+                resolve(res);
+            })
+        })
+    }
     const ResetTestData =(email:string)=>{
         return new Promise<ApiResponse>((resolve) => {
          setLoading(true);
@@ -1028,6 +1053,7 @@ const validateNIN = (nin:string)=>{
             })
         })
     }
+
 const handleDeleteAccount = (nin:string)=>{
         return new Promise<ApiResponse>((resolve) => {
          setLoading(true);
@@ -1045,7 +1071,8 @@ const handleDeleteAccount = (nin:string)=>{
                 resolve(res);
             })
         })
-    }
+}
+
 const GetListOfStates = ()=>{
         return new Promise<ApiResponse>((resolve) => {
          setLoading(true);
@@ -1059,7 +1086,7 @@ const GetListOfStates = ()=>{
                 resolve(res);
             })
         })
-    }
+}
 
 const pushToPencom = (user:UserItemProp)=>{
         return new Promise<ApiResponse>((resolve) => {
@@ -1074,7 +1101,7 @@ const pushToPencom = (user:UserItemProp)=>{
                 resolve(res);
             })
         })
-    }  
+}  
 
 const pushToPFC= (user:UserItemProp)=>{
         return new Promise<ApiResponse>((resolve) => {
@@ -1084,12 +1111,12 @@ const pushToPFC= (user:UserItemProp)=>{
                 body:{trackingId:user.trackingId},
                 method:"POST",
                 requestType:"json"
-            },false,true).then((res) => {
+            },false).then((res) => {
                 setLoading(false);
                 resolve(res);
             },)
         })
-    }  
+}  
     
 const pushToPFA= (user:UserItemProp)=>{
         return new Promise<ApiResponse>((resolve) => {
@@ -1099,18 +1126,77 @@ const pushToPFA= (user:UserItemProp)=>{
                 body:{trackingId:user.trackingId},
                 method:"POST",
                 requestType:"json"
-            },false,true).then((res) => {
+            },false).then((res) => {
                 setLoading(false);
                 resolve(res);
             })
         })
-    }     
-const ConfirmRegistration = (nin:any)=>{
+}    
+
+const ConfirmRegistration = (nin:any,check=false)=>{
         return new Promise<ApiResponse>((resolve) => {
          setLoading(true);
            call({
-                path:`continue-rsa-pin-registration`,
-                body:{nin},
+                path:`pencas-rsapin-look-up-using-nin`,
+                body:{nin,checkFunding:check?"1":"0"},
+                method:"POST",
+                requestType:"json"
+            }).then((res) => {
+                setLoading(false);
+                resolve(res);
+            })
+        })
+}
+
+const handleSendOTPToOga  = (accesstoken:string)=>{
+        return new Promise<ApiResponse>((resolve) => {
+         setLoading(true);
+           call({
+                path:`create-pension-oga-create-password-otp`,
+                body:{accesstoken},
+                method:"POST",
+                requestType:"json"
+            }).then((res) => {
+                setLoading(false);
+                     ShowMessage({
+                        position:"center",
+                        ...res
+                    })
+                resolve(res);
+            })
+        })
+}
+
+const handleCreateOgaPassword  = (data:{
+    otp:string;
+    accesstoken:string;
+    password:string;
+    confirmPassword:string;
+     })=>{
+        return new Promise<ApiResponse>((resolve) => {
+         setLoading(true);
+           call({
+                path:`create-pension-oga-create-password`,
+                body:data,
+                method:"POST",
+                requestType:"json"
+            }).then((res) => {
+                setLoading(false);
+                     ShowMessage({
+                        position:"center",
+                        ...res
+                    })
+                resolve(res);
+            })
+        })
+    }
+    
+const VerifyNIN  = (nin:string,isMinor = false)=>{
+        return new Promise<ApiResponse>((resolve) => {
+         setLoading(true);
+           call({
+                path:`pencas-nin-look-up`,
+                body:{nin,userType:isMinor?"MINOR":"ADULT"},
                 method:"POST",
                 requestType:"json"
             }).then((res) => {
@@ -1119,6 +1205,107 @@ const ConfirmRegistration = (nin:any)=>{
             })
         })
     }
+
+const VerifyBVN = (bvn:string,nin:string)=>{
+        return new Promise<ApiResponse>((resolve) => {
+         setLoading(true);
+           call({
+                path:`pencas-bvn-look-up`,
+                body:{bvn,nin},
+                method:"POST",
+                requestType:"json"
+            }).then((res) => {
+                setLoading(false);
+                resolve(res);
+            })
+        })
+    }
+
+const VerifyRSAPIN = (rsaPin:string)=>{
+        return new Promise<ApiResponse>((resolve) => {
+         setLoading(true);
+           call({
+                path:`pencas-rsapin-look-up-for-guardian`,
+                body:{rsaPin},
+                method:"POST",
+                requestType:"json"
+            }).then((res) => {
+                setLoading(false);
+                resolve(res);
+            })
+        })
+    }
+const handlePencasNextOfKin = (data:any)=>{
+    return new Promise<ApiResponse>((resolve) => {
+         setLoading(true);
+           call({
+                path:`pencas-save-next-of-kin`,
+                body:data,
+                method:"POST",
+                requestType:"json"
+            }).then((res) => {
+                setLoading(false);
+                 ShowMessage({
+                        position:"center",
+                        ...res
+                    })
+                resolve(res);
+            })
+        })
+}
+
+const UploadPenCASFiles = (data:{
+    portrait:File,
+    signature:File,
+    consentForm:File,
+    nin:string,
+    phoneNumber:string
+})=>{
+return new Promise<ApiResponse>((resolve) => {
+ setLoading(true);
+ call({
+      path:`pencas-upload-files-for-adult`,
+      body:data,
+      method:"POST",
+      requestType:"form-data"
+      }).then((res) => {
+        setLoading(false);
+        if(!res.status)
+        {
+          ShowMessage({position:"center",...res});
+        }
+        resolve(res);
+     })
+    })
+}
+
+const SubmitPENCASPPPForm =  (data:any)=>{
+ setLoading(true);
+ return new Promise<ApiResponse>((resolve) => {
+ call({
+  path:String(data.userType).toLowerCase() === "adult"?`pencas-adult-rsa-registration`:`pencas-minor-rsa-registration`,
+  body:data,
+  method:"POST",
+  requestType:"json"
+}).then((res) => {
+    resolve(res);
+   })
+})
+}
+
+const HandleGenerateRSAPIN  =  ({type,setId,nin}:{nin:string;setId:string;type:"adult"|"minor"})=>{
+ setLoading(true);
+ return new Promise<ApiResponse>((resolve) => {
+ call({
+  path:`pencas-get-rsa-status-for-${type}`,
+  body:{setId,nin},
+  method:"POST",
+  requestType:"json"
+}).then((res) => {
+    resolve(res);
+   })
+})
+}
     return {
         loading,
         handleGetTransactions,
@@ -1184,7 +1371,17 @@ const ConfirmRegistration = (nin:any)=>{
         pushToPencom,
         pushToPFC,
         pushToPFA,
-        ConfirmRegistration
+        ConfirmRegistration,
+        getUserByUserID,
+        handleSendOTPToOga,
+        handleCreateOgaPassword,
+        VerifyNIN,
+        VerifyBVN,
+        handlePencasNextOfKin,
+        UploadPenCASFiles,
+        SubmitPENCASPPPForm,
+        HandleGenerateRSAPIN,
+        VerifyRSAPIN
     }
 }
 export default useHttpHook;

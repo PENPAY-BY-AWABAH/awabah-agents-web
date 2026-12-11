@@ -1,4 +1,3 @@
-/* eslint-disable react/jsx-no-duplicate-props */
 /* eslint-disable react-hooks/exhaustive-deps */
 /* eslint-disable @typescript-eslint/no-explicit-any */
 "use client"
@@ -17,7 +16,9 @@ import { BaseLoader } from "@/app/components/baseLoader";
 import { PaymentOptionsModal } from "./components/payment_option_modal";
 import BaseModal from "@/app/components/baseModal";
 import ConfirmPaymentAmountModal from "../components/confirmPaymentAmountModal";
-interface PaymentProp {
+import { Info } from "lucide-react";
+import ReturningUserRemit from "./components/returnUser";
+export interface PaymentProp {
     rsaPin?: string;
     pfaName?: string;
     amount?: string;
@@ -74,7 +75,8 @@ const Page = () => {
             providerId: "",
             amount: "",
             fullName: "",
-            isValid: false
+            isValid: false,
+            firstTransaction:false
         }
     )
     const getListOfProvider = () => {
@@ -99,7 +101,7 @@ const Page = () => {
     useEffect(() => {
     const queryParams = new URLSearchParams(window.location.search);
         const urlParams = getUrlParams(queryParams);
-        if (urlParams.verifyPayment !== null) {
+        if (urlParams.reference !== null) {
             setPaymentDetails({
                 ...paymentDetails,
                 status: false,
@@ -122,7 +124,7 @@ const Page = () => {
 
         }
     }, []);
-const [showPreview,setShowPreview] = useState<boolean>(false);
+const [_showPreview,_setShowPreview] = useState<boolean>(false);
 const [listValidation,setListValidation] = useState<ValidationProp[]>([]);
     const handleSubmit = (e: FormEvent) => {
         e.preventDefault();
@@ -139,11 +141,19 @@ const [listValidation,setListValidation] = useState<ValidationProp[]>([]);
                     {
                     return setListValidation(res.data?.list || []);
                     }
+                     if(res.data?.rsaDetail?.name)
+                    {
+                        res.data.name = res.data?.rsaDetail?.name;
+                    }
+                     if(res.data?.name)
+                    {
+                        res.data.name = res.data?.name;
+                    }
                     const  data = {
                         ...formData,
-                        fullName:res.data?.name || "",
+                        fullName:res.data?.name,
                         isValid: true,
-                        ...res.data[0]
+                        ...res.data
                     }
                     setFormData(data);
                 }
@@ -166,6 +176,10 @@ const [listValidation,setListValidation] = useState<ValidationProp[]>([]);
     },[]);
     
     const handlePayNow = (value:string)=>{
+          if(String(formData.phoneNumber).length !== 11)
+          {
+            formData.phoneNumber = String(formData.phoneNumber).replace("+234","0")
+          }
         if(String(formData.phoneNumber).length !== 11)
           {
            return ShowMessage({status:false,message:"Phone number must be 11 digits",data:null,position:"center"})
@@ -177,7 +191,11 @@ const [listValidation,setListValidation] = useState<ValidationProp[]>([]);
             setLoading(true)
             const webhook = String(window.location.href).split("?").filter((a,i)=>i == 0).join("");
             remitMicroPension({
-                ...formData,
+                amount:formData.amount!,
+                fullName:formData.fullName!,
+                phoneNumber:formData.phoneNumber!,
+                providerId:formData.providerId!,
+                rsaPin:formData.rsaPin!,
                 callback_url:webhook,
                 paymentOption:value,
                 ...formData
@@ -190,8 +208,20 @@ const [listValidation,setListValidation] = useState<ValidationProp[]>([]);
                 }
             })
     }
-
-    return <div className="bg-white h-screen lg:p-4">
+    
+    return <div className="h-[100vh] w-full">
+         {formData.firstTransaction ?<ReturningUserRemit 
+        onBack={()=>{
+            navigate.back();
+        }}
+        onValidateSuccess={(amount)=>{
+            setFormData({
+                ...formData,
+                amount:String(amount).replace(/[, ]/g,'')
+            })
+            setShowPaymentOption(true)
+        }}
+        />:<div className="bg-white h-screen lg:p-4">
         <div className="mb-6">
             <button
                 onClick={() => {
@@ -212,11 +242,25 @@ const [listValidation,setListValidation] = useState<ValidationProp[]>([]);
         >
             <div className="m-auto items-center text-center  rounded-[30px] min-h-[400px] shadow lg:w-[500px] p-[16px] lg:p-[30px] pb-[180px] lg:pb-[60px]">
                 <div className="text-black text-[24px] text-center mb-5">{formData.isValid?formData.firstTransaction?"Fund Your PIN":"Review Details":"Fill in the details to pay"}</div>
+           {formData.firstTransaction &&<div className="bg-amber-50/80 border border-amber-200/80 rounded-2xl p-4 mb-7 text-left flex items-start space-x-3.5">
+              <div className="flex-shrink-0 mt-0.5">
+                <div className="w-6 h-6 rounded-full bg-amber-100 flex items-center justify-center text-amber-700">
+                  <Info className="w-4 h-4" />
+                </div>
+              </div>
+              <div className="text-xs sm:text-sm text-amber-900 leading-relaxed">
+                <p className="font-semibold text-amber-950 mb-0.5">PENCOM Activation Requirement</p>
+                <p className="text-amber-800/90">
+                  PENCOM mandates that all generated RSA PINs must be funded with at least{' '}
+                  <span className="font-bold text-amber-950">₦1,000</span> before the PIN is issued to the user.
+                </p>
+              </div>
+            </div>}
                 {!formData.firstTransaction && <BaseInput
                     required
                     disabled={formData?.blockFields}
-                    label="RSA PIN"
-                    placeholder="Enter RSA PIN"
+                    label="RSA PIN or registered phone number"
+                    placeholder="Enter RSA PIN or phone number"
                     type="text"
                     name={"rsaPIN"}
                     value={formData.rsaPin}
@@ -229,18 +273,23 @@ const [listValidation,setListValidation] = useState<ValidationProp[]>([]);
                     }}
                     max={15}
                     onBlur={()=>{
-                        if(formData.rsaPin?.length !== 15 && formData.rsaPin !== "")
+                        // An RSA PIN (15 characters) or the phone number the user registered with.
+                        const isPhoneNumber = /^(0[789][0-9]{9}|\+?234[789][0-9]{9})$/.test(String(formData.rsaPin || ""));
+                        if(formData.rsaPin?.length !== 15 && formData.rsaPin !== "" && !isPhoneNumber)
                         {
                             setFormData({
                             ...formData,
                             isValid: false,
                             rsaPin: ""
                         });
-                        return ShowMessage({status:false,message:"RSA PIN must be 15 digits",data:null,position:"center"})
+                        return ShowMessage({status:false,message:"Enter a 15-character RSA PIN or the phone number the user registered with",data:null,position:"center"})
           
                         }
                     }}
                 />}
+                {!formData.firstTransaction && !formData.isValid && <div className="text-left text-[12px] text-gray-500 mt-1 mb-2">
+                    No RSA PIN? Enter the phone number the user registered with instead.
+                </div>}
                 {!formData.firstTransaction && <BaseInput
                     required
                     label="Phone number"
@@ -334,7 +383,7 @@ const [listValidation,setListValidation] = useState<ValidationProp[]>([]);
                         name="name"
                         disabled
                         value={formData.fullName}
-                        onValueChange={({ value }) => {
+                        onValueChange={({ value: _value }) => {
 
                         }}
                     /></div>}
@@ -346,6 +395,7 @@ const [listValidation,setListValidation] = useState<ValidationProp[]>([]);
                 </div>
             </div>
         </form>
+        </div>}
         {showPaymentOption &&<PaymentOptionsModal
         details={formData}
         onClose={()=>{
