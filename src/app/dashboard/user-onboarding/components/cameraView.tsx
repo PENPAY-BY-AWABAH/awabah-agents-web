@@ -1,5 +1,11 @@
-import dynamic from "next/dynamic";
-import { useState } from "react";
+import BaseModal from "@/app/components/baseModal";
+import { CameraIcon, SwitchCamera } from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import * as tf from "@tensorflow/tfjs";
+import "@tensorflow/tfjs-backend-webgl";
+import * as faceLandmarksDetection from "@tensorflow-models/face-landmarks-detection";
+import type { Face } from "@tensorflow-models/face-landmarks-detection";
+import type { BoundingBox } from "@tensorflow-models/face-landmarks-detection/dist/shared/calculators/interfaces/shape_interfaces";
 
 export const isMobile = (): boolean => {
   return (
@@ -37,9 +43,18 @@ export const CameraView = ({
 }: {
   onChange: (file: File, base64: string) => void;
   onClose: () => void;
-}>(() => import("./cameraView.inner").then((m) => m.CameraViewInner), {
-  ssr: false,
-});
+}) => {
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const overlayCanvasRef = useRef<HTMLCanvasElement>(null);
+  const sourceCanvasRef = useRef<HTMLCanvasElement | null>(null);
+  const detectRafRef = useRef<number | null>(null);
+  const lastDetectAtRef = useRef<number>(0);
+  const isDetectingRef = useRef<boolean>(false);
+  const facingModeRef = useRef<"user" | "environment">("user");
+  const detectedFacesRef = useRef<DetectedFace[]>([]);
+  const detectionStatusRef = useRef<FaceDetectionStatus>("idle");
+  const modelRef = useRef<faceLandmarksDetection.FaceLandmarksDetector | null>(null);
+  const modelInitRef = useRef<Promise<faceLandmarksDetection.FaceLandmarksDetector> | null>(null);
 
   const [currentFacingMode, setFacingMode] = useState<"user" | "environment">("user");
   const [streamReady, setStreamReady] = useState<boolean>(false);
