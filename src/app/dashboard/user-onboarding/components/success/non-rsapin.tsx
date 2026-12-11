@@ -10,7 +10,7 @@ import { PaymentOptionsModal } from '@/app/dashboard/remit/components/payment_op
 import { CONSTANT } from '@/app/includes/constants';
 
 const MIN_FUNDING_AMOUNT = 1000;
-const MAX_PIN_RETRIES = 4;
+const MAX_PIN_RETRIES = 5;
 
 function parseAmount(value: string | number): number {
   const cleaned = String(value ?? '').replace(/[, ]/g, '').trim();
@@ -65,11 +65,14 @@ export default function NONPINComponent({
         nin: formData.nin!,
         setId: formData.setId!,
         type: formData.userIsMinor ? 'minor' : 'adult',
-      })
-        .then((res) => {
+      }).then((res) => {
           if (isCancelled) return;
-
-          if (!res?.status) {
+          if(String(res.message).toUpperCase().includes("FAILED"))
+          {
+            setStage('failed'); 
+            return;
+          }
+          if (!res?.status && String(res.message).toUpperCase().includes("PROCESSING")) {
             if(retryCount < MAX_PIN_RETRIES){
             timeoutId = setTimeout(() => {
               attemptPinGeneration(retryCount + 1);
@@ -104,8 +107,7 @@ export default function NONPINComponent({
             });
             onClose();
           }
-        })
-        .catch(() => {
+        }).catch(() => {
           if(stage === "success")
           {
             return ;

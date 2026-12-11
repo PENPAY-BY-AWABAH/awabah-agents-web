@@ -262,29 +262,37 @@ export default function MinorRegistration({
   
     const validateForm = (): boolean => {
       const errors: Record<string, string> = {};
-  
       if (!formData.avatarBase64) {
         errors.avatar = 'Please capture or upload your portrait photo.';
       }
+
       if (ninStatus !== 'verified') {
         errors.nin = 'Please verify your NIN before proceeding.';
+      }
+
+       if (!formData.rsaPin) {
+        errors.nin = 'A valid guardian RSA PIN is required.';
       }
       
       if (!formData.pfaCode) {
         errors.pfa = 'Please select your Pension Fund Administrator.';
       }
+
       if (!formData.phoneNumber || formData.phoneNumber.length < 10) {
         errors.phoneNumber = 'Please enter a valid phone number (at least 10 digits).';
       }
+
       if (!formData.jobTypeName) {
         errors.jobType = 'Please select your job type.';
       }
-      if (!formData.signatureFile && !formData.cloudFlareSignaturePath) {
+      if (!formData.signatureFile ) {
         errors.signature = 'Please upload your signature.';
       }
+
       if (!formData.nextOfKinFirstName) {
         errors.nextOfkin = 'Please complete the next of kin form.';
       }
+
       if (!formData.consentFormBase64) {
         errors.consentForm = 'Please read and accept the consent form.';
       }
@@ -309,11 +317,11 @@ export default function MinorRegistration({
       setLoading(true);
       if(formData.setId)
       {
-        return setShowSuccess(true);
+        // return setShowSuccess(true);
       }
       UploadPenCASFiles({
        consentForm: formData.consentFormFile!,
-       portrait: formData.photoFile!,
+       portrait: base64ToFile(formData.avatarBase64!,"portrait.png","image/png"),
        signature: formData.signatureFile!,
        nin: formData.nin!,
        phoneNumber: formData.phoneNumber!,
@@ -327,7 +335,7 @@ export default function MinorRegistration({
         SubmitPENCASPPPForm({
           nin: formData.nin,
           phoneNumber: formData.phoneNumber,
-          emailAddress: formData.email || (`ppp-user-${formData.nin}@yopmail.com`),
+          // emailAddress: formData.email || (`ppp-user-${formData.nin}@yopmail.com`),
           stateCode:formData.stateCode,
           lgaCode:formData.lgaCode,
           address:formData.address,
@@ -335,7 +343,8 @@ export default function MinorRegistration({
           pfaName:formData.pfaName,
           employerCode:formData.jobTypeCode,
           documentUploadId:res.data?.documentUploadId,
-          userType:"minor"
+          userType:"minor",
+          rsaPin:formData.rsaPin
       }).then((res)=>{
         setLoading(false);
         setIsSubmitting(false)
@@ -461,7 +470,9 @@ export default function MinorRegistration({
       <div className="py-5 pb-[150px] ">
         {loading && <BaseLoader modal size={'sm'} color={'green'} />}
         <div className="w-full max-w-md bg-white m-auto py-3 transition-all duration-300">
-          <form onSubmit={handleSubmit} noValidate>
+          <form 
+          onSubmit={handleSubmit}
+           noValidate>
             <div>
                            <div className="flex items-center justify-between mb-2">
                              <label
@@ -716,12 +727,22 @@ export default function MinorRegistration({
               <div className="space-y-5 m-auto">
               {ninStatus === 'verified' &&<GuardianForm 
                     clear={()=>{
-                      setFormData({...formData,rsaPin:""})
+                      setFormData({...formData,
+                        rsaPin:""})
+                      setFormErrors((prev)=>{
+                        delete prev.rsaPin;
+                        return prev;
+                      }) 
                     }}
                     formData={formData}
                     onSave={(pin)=>{
                       setFormData({...formData,rsaPin:pin})
+                       setFormErrors((prev)=>{
+                        delete prev.rsaPin;
+                        return prev;
+                      }) 
                     }}
+                    error={formErrors.rsaPin}
                     />}
                 {/* Progressively Disclosed Fields */}
                 {ninStatus === 'verified' && formData.rsaPin && (
@@ -936,6 +957,7 @@ export default function MinorRegistration({
                     {formData.signatureUrl && <NextOfKinButton
                       formData={formData}
                       openModal={() => setShowNextOfKin(true)}
+                      error={formErrors.nextOfkin}
                     />}
                     {formData?.signatureUrl && String(formData.phoneNumber).length >= 11 && <ConsentFormButton
                       error={formErrors.consentForm}
@@ -978,6 +1000,10 @@ export default function MinorRegistration({
           formData={formData}
           onSave={(data) => {
           setFormData({ ...formData, ...data })
+          setFormErrors((prev)=>{
+            delete prev.nextOfkin;
+            return prev;
+          })
           setShowNextOfKin(false)
         }}
         />}

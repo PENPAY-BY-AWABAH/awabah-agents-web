@@ -1283,7 +1283,7 @@ const SubmitPENCASPPPForm =  (data:any)=>{
  setLoading(true);
  return new Promise<ApiResponse>((resolve) => {
  call({
-  path:`pencas-adult-rsa-registration`,
+  path:String(data.userType).toLowerCase() === "adult"?`pencas-adult-rsa-registration`:`pencas-minor-rsa-registration`,
   body:data,
   method:"POST",
   requestType:"json"
@@ -1292,6 +1292,7 @@ const SubmitPENCASPPPForm =  (data:any)=>{
    })
 })
 }
+
 const HandleGenerateRSAPIN  =  ({type,setId,nin}:{nin:string;setId:string;type:"adult"|"minor"})=>{
  setLoading(true);
  return new Promise<ApiResponse>((resolve) => {

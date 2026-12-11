@@ -297,7 +297,7 @@ const NextOfKinForm = ({ formData, onClose, onSave }: NextOfKinFormProp) => {
                 />
               </div>
             )}
-            <div style={{ zIndex: 10 }}>
+            <div style={{marginBottom:40 }}>
               <BaseButton text="Next" type="submit" disabled={loading} />
             </div>
           </form>

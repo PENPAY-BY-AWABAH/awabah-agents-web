@@ -91,7 +91,8 @@ export const NextOfKinPage = ({onSuccess,trackingId,userIsMinor}:{onClose:()=>vo
     return <div className="mt-[20px]">
        <div >
             <div className="text-[#009668] text-[14px] text-left mt-4">Next of kin details</div>
-                <form onSubmit={handleSubmit}>
+                <form onSubmit={handleSubmit}
+                >
                         <BaseInput
                             type="text"
                             name="firstName"

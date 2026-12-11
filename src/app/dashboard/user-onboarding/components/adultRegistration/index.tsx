@@ -911,6 +911,7 @@ const handleAddressChange = (e: ChangeEvent<HTMLTextAreaElement>) => {
                   {formData.signatureUrl && <NextOfKinButton
                     formData={formData}
                     openModal={() => setShowNextOfKin(true)}
+                    error={formErrors.nextOfkin}
                   />}
                   {formData?.signatureUrl && String(formData.phoneNumber).length >= 11 && <ConsentFormButton
                     error={formErrors.consentForm}
@@ -952,6 +953,10 @@ const handleAddressChange = (e: ChangeEvent<HTMLTextAreaElement>) => {
         formData={formData}
         onSave={(data) => {
           setFormData({ ...formData, ...data })
+          setFormErrors((prev)=>{
+            delete prev.nextOfkin;
+            return prev;
+          })
           setShowNextOfKin(false)
         }}
       />}

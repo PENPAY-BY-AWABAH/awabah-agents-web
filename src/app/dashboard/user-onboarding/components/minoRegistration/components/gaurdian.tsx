@@ -32,7 +32,7 @@ const HandleRSAValidation = (rsaPin:string)=>{
     if(res.status)
     {
     setRSAPINStatus("verified");
-    onSave(res.data)
+    onSave(res.data.rsaPin)
     return
     }
     if(!res.data?.exists)
@@ -81,6 +81,7 @@ const HandleRSAValidation = (rsaPin:string)=>{
             type="button"
             onClick={()=>{
               setRSAPin("")
+              setRSAPINStatus("error");
               if(clear)
               {
                 clear();
