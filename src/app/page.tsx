@@ -8,6 +8,7 @@ import { CardTwo } from "./dashboard/components/card2";
 import { CardThree } from "./dashboard/components/card3";
 import Link from "next/link";
 import Script from "next/script";
+import { useRouter } from "next/navigation";
 
 export default function Home() {
   const gaMeasurementId = "G-H6CGQ8LXX8";
@@ -28,6 +29,7 @@ export default function Home() {
       description:"Earn 1000Naira per onboarding and Convert your earned commissions to cash and withdraw directly to your bank account when eligible."
     }
   ]);
+  const navigate = useRouter()
   const [showOnboardingBtn,setShowOnboardingBtn] = useState<boolean>(false);
   const [selectedIndex,setSelectedIndex] = useState<number>(0);
   useEffect(()=>{
@@ -39,12 +41,12 @@ export default function Home() {
       const login = localStorage.getItem(CONSTANT.LocalStore.token);
       if(login)
       {
-       window.location.href = `${window.location.origin}/${ROUTES.userOnboarding}`;
+       navigate.push(ROUTES.userOnboarding);
        return;
       }
-    window.location.href = `${window.location.origin}/${ROUTES.register}`;
+      navigate.push(ROUTES.register);
     }
- },[])
+ },[navigate])
   return (<>
     {gaMeasurementId ? <>
       <Script

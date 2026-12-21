@@ -32,6 +32,11 @@ const readInitialRemember = (): { email: string; remember: boolean } => {
 };
 
 const Page = () => {
+    const [referralCode, _setReferralCode] = useState<string>(() => {
+        if (typeof window === "undefined") return "";
+        const urlParams = new URLSearchParams(window.location.search);
+        return urlParams.get("referrer") ?? "";
+    });
     const [showAccountSwitch, setShowAccountSwitch] = useState<boolean>(false)
     const navigate = useRouter();
     const { handleLogin,handleLoginWithNIN, loading } = useHttpHook();
@@ -67,6 +72,12 @@ const Page = () => {
             } else {
                 localStorage.removeItem(REMEMBER_ME_KEY);
             }
+
+            if(referralCode)
+            {
+                return navigate.replace(`${ROUTES.dashboard}?referrer=${referralCode}`);
+            }
+            
             navigate.replace(ROUTES.dashboard);
         } else {
             if (res.data?.switch_account) {
@@ -85,6 +96,7 @@ const Page = () => {
         }
         handleLogin(formData).then(handlePostLogin);
     };
+
 
     useEffect(() => {
         const token = localStorage.getItem(CONSTANT.LocalStore.token);

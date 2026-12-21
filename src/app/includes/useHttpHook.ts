@@ -1191,12 +1191,12 @@ const handleCreateOgaPassword  = (data:{
         })
     }
     
-const VerifyNIN  = (nin:string,isMinor = false)=>{
+const VerifyNIN  = (payload:{nin:string,referralCode:string,isMinor?:boolean})=>{
         return new Promise<ApiResponse>((resolve) => {
          setLoading(true);
            call({
                 path:`pencas-nin-look-up`,
-                body:{nin,userType:isMinor?"MINOR":"ADULT"},
+                body:{nin:payload.nin,referralCode:payload.referralCode,userType:payload.isMinor?"MINOR":"ADULT"},
                 method:"POST",
                 requestType:"json"
             }).then((res) => {

@@ -18,6 +18,7 @@ const StateModal = ({ onClose, save, formData }: StateModalProps) => {
   const [listOfLGA, setListOfLGA] = useState<any[]>([]);
   const { GetListOfStates } = useHttpHook();
 
+  /* eslint-disable react-hooks/exhaustive-deps -- mounted-only: fetch states once and match against the current formData snapshot; re-running on formData change would refetch unnecessarily */
   useEffect(() => {
     let active = true;
 

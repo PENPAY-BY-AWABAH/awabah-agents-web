@@ -39,7 +39,7 @@ export default function ReturningUserRemit({
   // Raw numeric string state (digits only) to prevent cursor jumping and ensure clean formatting
   const [rawAmount, setRawAmount] = useState<string>('');
   const [isTouched, setIsTouched] = useState<boolean>(false);
-  const [isLoading, setIsLoading] = useState<boolean>(false);
+  const [isLoading, _setIsLoading] = useState<boolean>(false);
   const [showSuccessModal, setShowSuccessModal] = useState<boolean>(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 

@@ -10,26 +10,12 @@ import { PaymentOptionsModal } from '@/app/dashboard/remit/components/payment_op
 import { CONSTANT } from '@/app/includes/constants';
 
 const MIN_FUNDING_AMOUNT = 1000;
-const MAX_PIN_RETRIES = 5;
+const MAX_PIN_RETRIES = 8;
 
 function parseAmount(value: string | number): number {
   const cleaned = String(value ?? '').replace(/[, ]/g, '').trim();
   const parsed = Number(cleaned);
   return Number.isFinite(parsed) ? parsed : 0;
-}
-
-function calculateExcessCharge(amount: number): number {
-  const baseValue = 20000;
-  const unitSize = 1000;
-  const ratePerUnit = 1;
-
-  if (amount <= 0) return 0;
-  if (amount > baseValue) {
-    const excess = amount - baseValue;
-    const units = excess / unitSize;
-    return amount + units * ratePerUnit + 60;
-  }
-  return amount + 60;
 }
 
 export default function NONPINComponent({
@@ -76,12 +62,24 @@ export default function NONPINComponent({
             if(retryCount < MAX_PIN_RETRIES){
             timeoutId = setTimeout(() => {
               attemptPinGeneration(retryCount + 1);
-            }, 1000);
+            }, 2000);
             return;
           }else{
             setStage('failed'); 
           }
+          }else{
+             if(!res?.status && String(res.message).toUpperCase().includes("VALIDATION FAILED")){
+              setStage('failed'); 
+              ShowMessage({
+              position: 'center',
+              status: false,
+              message: res.message,
+              data: null,
+            });
+              return;
+             }
           }
+          
           if (res?.status && res?.data?.spin) {
             const decodedPin = Base64Decode(res.data.spin);
             setData((prev) => ({
@@ -139,7 +137,7 @@ export default function NONPINComponent({
   }, [formData]);
 
   const numericAmount = useMemo(() => parseAmount(amount), [amount]);
-  const total = useMemo(() => calculateExcessCharge(numericAmount), [numericAmount]);
+  const total = useMemo(() => numericAmount, [numericAmount]);
   const handleCallPFC = (trackingId:string)=>{ 
     fetch(`http://api.awabah.com/v1/admin-awabah-pushtopfc`,{
       method:"POST",
@@ -157,6 +155,7 @@ export default function NONPINComponent({
       }),
     })
   }
+
   const handleConfirmPayment = (e: FormEvent) => {
     e.preventDefault();
     if (numericAmount < MIN_FUNDING_AMOUNT) {
@@ -174,8 +173,7 @@ export default function NONPINComponent({
     setError('');
   }, []);
 
-  const handlePayNow = useCallback(
-    (option: string, rawAmount: number) => {
+  const handlePayNow = useCallback((option: string, rawAmount: number) => {
       const phone = String(data.phoneNumber ?? formData.phoneNumber ?? '').trim();
       const pin = data.rsaPin ?? formData.rsaPin;
       const firstName = data.firstName ?? formData.firstName ?? '';
@@ -211,7 +209,7 @@ export default function NONPINComponent({
         callback_url: webhook,
         paymentOption: option,
         fullName: `${firstName} ${lastName}`.trim(),
-        amount: String(finalAmount),
+        amount: String(amount).replace(/[, ]/g,''),
         providerId: providerId!,
         rsaPin: pin!,
       })
@@ -272,7 +270,6 @@ export default function NONPINComponent({
           <div className="p-6 sm:p-8 text-center">
             <div className="relative mx-auto w-48 h-40 mb-6 flex items-center justify-center">
               <div className="absolute inset-0 bg-emerald-100/60 rounded-full blur-2xl transform scale-75" />
-
               <svg
                 className="relative w-44 h-36 drop-shadow-sm"
                 viewBox="0 0 220 180"

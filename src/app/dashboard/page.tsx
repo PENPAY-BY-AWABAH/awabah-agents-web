@@ -75,6 +75,7 @@ const Page = () => {
             }
         })
     }, [update])
+
     useEffect(() => {
             const token = localStorage.getItem(CONSTANT.LocalStore.token);
             if (token) {
@@ -85,6 +86,7 @@ const Page = () => {
               return navigate.replace(ROUTES.login);
             }
         }, [navigate]);
+    
      if(!isLogin)
         {
           return <div className="grid grid-cols-1 h-screen bg-white">
@@ -124,8 +126,8 @@ const Page = () => {
         <FeaturesBtnSection />
         <PerformanceSection />
         <HistorySection />
-        {showShareModal && <ShareModal
-            onClose={() => setShowShareModal(false)}
+        {showShareModal &&<ShareModal
+         onClose={()=>setShowShareModal(false)}
         />}
     </div>
 }

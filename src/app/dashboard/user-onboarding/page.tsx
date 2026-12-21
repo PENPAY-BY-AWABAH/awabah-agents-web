@@ -4,27 +4,18 @@
 import { useRouter } from "next/navigation";
 import {useEffect, useState } from "react";
 import useHttpHook from "@/app/includes/useHttpHook";
-import { CONSTANT} from "@/app/includes/constants";
 import { BackIcon } from "@/app/assets/back-icon";
 import { ItemProps } from "@/app/includes/types";
-import useCommissionStore from "@/app/includes/store";
 import AdultRegistration from "./components/adultRegistration";
 import MinoRegistration from "./components/minoRegistration";
+import { CONSTANT } from "@/app/includes/constants";
 
 const Page = () => {
     const [listOfConsent, setListOfConsent] = useState<ItemProps[]>([]);
     const [userIsMinor, setUserMinor] = useState<boolean>(false);
     const navigate = useRouter();
     const { GetListOfPFA, GetListOfSectors } = useHttpHook();
-    const { userDetails } = useCommissionStore()
-
-    useEffect(() => {
-        const referrer = localStorage.getItem(CONSTANT.LocalStore.referrer);
-        if (referrer) {
-            localStorage.removeItem(CONSTANT.LocalStore.referrer);
-        }
-    }, [userDetails])
-
+    const [referralCode,setReferralCode] = useState<string>("");
     const [pfaList, setPfaList] = useState<ItemProps[]>([]);
 
     const ListOfSectors = () => {
@@ -58,6 +49,8 @@ const Page = () => {
     useEffect(() => {
         ListOfSectors();
         GetPFAList();
+        const storedReferral = localStorage.getItem(CONSTANT.LocalStore.referrer) ?? "";
+        setReferralCode(storedReferral);
     }, []);
 
     return <div className="bg-white h-full lg:px-[100px] lg:py-[60px] overflow-none relative">
@@ -88,12 +81,14 @@ const Page = () => {
                         }}
                         className={`cursor-pointer text-[12px] ${userIsMinor ? "bg-green-700 text-white" : "text-green-700"} text-center px-5 py-2  flex-grow`}>Minor</button>
                 </div>
-                {!userIsMinor ? <AdultRegistration
+                {!userIsMinor ?<AdultRegistration
                     pfaList={pfaList}
                     jobTypeList={listOfConsent}
-                /> : <MinoRegistration
+                    referral={referralCode!}
+                />:<MinoRegistration
                     pfaList={pfaList}
                     jobTypeList={listOfConsent}
+                    referral={referralCode!}
                 />}
             </div>
         </div>

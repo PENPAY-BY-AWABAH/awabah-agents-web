@@ -70,3 +70,4 @@ export const COLOURS =  {
 
 export const NairaSymbol = "₦";
 export const placeHolderAvatar = avatar;
+export const R2_CLOUDFLARE_URL = "https://pub-29983edc20e94bc3b1a81705aa08f9d5.r2.dev/"
